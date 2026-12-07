@@ -1,3 +1,7 @@
+tmp
+.helix/
+.clangd
+
 # ignore the portal API key
 cloudlab.jwt
 
