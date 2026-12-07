@@ -31,17 +31,17 @@ void write_add(shared_array<double> &a, uint64_t i, double b) {
   while (!cas(a, i, old, old + b));
 }
 
+// contrib[s] = p_curr[s] / degree[s], computed by s's owner: one read per edge
 struct pr_f {
-  shared_array<double> &p_curr;
+  shared_array<double> &contrib;
   shared_array<double> &p_next;
-  shared_array<uint32_t> &degree;
 
   bool update(uint32_t s, uint32_t d) {
-    p_next.local(d) += read(p_curr, s) / read(degree, s);
+    p_next.local(d) += read(contrib, s);
     return true;
   }
   bool updateAtomic(uint32_t s, uint32_t d) {
-    write_add(p_next, d, read(p_curr, s) / read(degree, s));
+    write_add(p_next, d, read(contrib, s));
     return true;
   }
   bool cond(uint32_t) { return true; }
@@ -62,6 +62,7 @@ pagerank_result pagerank(const graph &g, shared_array<uint32_t> &degree,
 
   auto p_curr = std::make_unique<shared_array<double>>(g.where, g.n);
   auto p_next = std::make_unique<shared_array<double>>(g.where, g.n);
+  shared_array<double> contrib(g.where, g.n);
   rt::for_range(owned, 4096, [&](size_t i) {
     p_curr->local(g.first + i) = one_over_n;
     p_next->local(g.first + i) = 0;
@@ -77,7 +78,13 @@ pagerank_result pagerank(const graph &g, shared_array<uint32_t> &degree,
   long iter = 0;
   while (iter++ < max_iters) {
     auto start = std::chrono::steady_clock::now();
-    edge_map(g, frontier, pr_f{*p_curr, *p_next, degree});
+    rt::for_range(owned, 4096, [&](size_t i) {
+      uint64_t v = g.first + i;
+      uint32_t deg = degree.local(v);
+      contrib.local(v) = deg ? p_curr->local(v) / deg : 0;
+    });
+    strategy::sum(uint64_t{0}); // barrier: contrib is read remotely
+    edge_map(g, frontier, pr_f{contrib, *p_next});
     vertex_map(frontier, [&](uint32_t i) {
       p_next->local(i) = damping * p_next->local(i) + added;
     });

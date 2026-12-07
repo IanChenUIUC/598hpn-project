@@ -29,10 +29,24 @@ inline edge_map_mode edge_map_mode_from_env() {
   std::exit(2);
 }
 
+// EDGE_MAP_GRAIN_VERTICES=N sets grain_vertices
+inline size_t grain_vertices_from_env() {
+  const char *value = std::getenv("EDGE_MAP_GRAIN_VERTICES");
+  if (!value)
+    return 1024;
+  size_t grain = std::strtoull(value, nullptr, 10);
+  if (grain == 0) {
+    std::fprintf(stderr, "EDGE_MAP_GRAIN_VERTICES must be a positive integer\n");
+    std::exit(2);
+  }
+  return grain;
+}
+
 struct edge_map_options {
   edge_map_mode mode = edge_map_mode_from_env();
-  size_t grain_edges = 4096;    // edges per chunk in sparse rounds
-  size_t grain_vertices = 1024; // owned vertices per chunk in dense rounds
+  size_t grain_edges = 4096; // edges per chunk in sparse rounds
+  // owned vertices per chunk in dense rounds; each chunk is one runner's task
+  size_t grain_vertices = grain_vertices_from_env();
 };
 
 inline edge_map_options edge_map_config;
@@ -89,6 +103,7 @@ basic_vertex_subset<S> edge_map_dense(const graph &g,
   auto next = std::make_unique<bitmap>(g.where, g.n);
   size_t grain = edge_map_config.grain_vertices;
   uint64_t owned = g.last - g.first;
+  bool all = frontier.size() == g.n; // every u is in: no need to read in
 
   std::vector<uint64_t> added(rt::num_runners(), 0);
   rt::parallel_for((owned + grain - 1) / grain, [&](size_t c, size_t r) {
@@ -100,7 +115,7 @@ basic_vertex_subset<S> edge_map_dense(const graph &g,
         uint64_t deg = g.degree(v);
         for (uint64_t j = 0; j < deg; j++) {
           uint32_t u = nghs[j];
-          if (read(in, u) && f.update(u, static_cast<uint32_t>(v)))
+          if ((all || read(in, u)) && f.update(u, static_cast<uint32_t>(v)))
             member = 1;
           if (!f.cond(v))
             break;
