@@ -22,7 +22,7 @@ def mount_dataset(request, node, name, urn, path, readonly):
 
 pc = portal.context
 pc.defineParameter("image", "Disk image", portal.ParameterType.IMAGE,
-                   "urn:publicid:IDN+utah.cloudlab.us+image+ece509-PG0:experiments",
+                   "urn:publicid:IDN+emulab.net+image+emulab-ops:UBUNTU24-64-STD",
                    legalValues=["urn:publicid:IDN+utah.cloudlab.us+image+ece509-PG0:experiments",
                                 "urn:publicid:IDN+emulab.net+image+emulab-ops:UBUNTU24-64-STD"])
 pc.defineParameter("hardware", "Hardware type (empty for any)", portal.ParameterType.NODETYPE, "")
@@ -30,7 +30,7 @@ pc.defineParameter("nodes", "Number of nodes", portal.ParameterType.INTEGER, 1)
 pc.defineParameter("bandwidth", "LAN bandwidth in Gb/s (with more than one node)",
                    portal.ParameterType.INTEGER, 100)
 pc.defineParameter("datasets", "Mount the inputs and results datasets on node0",
-                   portal.ParameterType.BOOLEAN, True)
+                   portal.ParameterType.BOOLEAN, False)
 pc.defineParameter("task", "Task to run at boot (none for interactive)",
                    portal.ParameterType.STRING, "none",
                    legalValues=["none", "populate-friendster", "baseline", "galois-cc"])
