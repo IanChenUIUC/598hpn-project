@@ -31,6 +31,7 @@ struct local_strategy {
   static int machine_ranks() { return 1; }
 
   static uint64_t sum(uint64_t value) { return value; }
+  static double sum(double value) { return value; }
 
   // ids grouped by owner -> the ids this rank owns
   static std::vector<uint32_t>

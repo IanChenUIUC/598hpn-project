@@ -217,6 +217,16 @@ struct delegation_strategy {
     return total;
   }
 
+  static double sum(double value) {
+    namespace d = delegation_detail;
+    double total;
+    machine::sync();
+    d::comm->barrier();
+    MPI_Allreduce(&value, &total, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    machine::sync();
+    return total;
+  }
+
   // ids grouped by owner -> the ids this rank owns
   static std::vector<uint32_t>
   exchange(std::vector<std::vector<uint32_t>> &by_owner) {

@@ -298,6 +298,16 @@ struct direct_strategy {
     return total;
   }
 
+  static double sum(double value) {
+    namespace d = direct_detail;
+    double total;
+    machine::sync();
+    d::progress_barrier();
+    MPI_Allreduce(&value, &total, 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+    machine::sync();
+    return total;
+  }
+
   // ids grouped by owner -> the ids this rank owns
   static std::vector<uint32_t>
   exchange(std::vector<std::vector<uint32_t>> &by_owner) {

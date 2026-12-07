@@ -34,6 +34,14 @@ public:
     count_ = S::sum(owned);
   }
 
+  // every vertex, dense
+  static basic_vertex_subset all(const graph &g) {
+    auto bits = std::make_unique<bitmap>(g.where, g.n);
+    rt::for_range(g.last - g.first, kGrain,
+                  [&](size_t i) { bits->local(g.first + i) = 1; });
+    return basic_vertex_subset(g, std::move(bits), g.last - g.first);
+  }
+
   // global, same on every rank
   uint64_t size() const { return count_; }
   bool empty() const { return count_ == 0; }
@@ -95,6 +103,9 @@ public:
   }
 
 private:
+  template <class T, class F>
+  friend void vertex_map(basic_vertex_subset<T> &subset, F f);
+
   static size_t chunks(size_t n) { return (n + kGrain - 1) / kGrain; }
   uint64_t chunk_end(size_t c) const {
     return std::min(g_->last, g_->first + (c + 1) * kGrain);
@@ -106,3 +117,23 @@ private:
   std::vector<uint32_t> ids_;
   std::unique_ptr<bitmap> bits_;
 };
+
+// Ligra's vertexMap: f(v) for each owned member v. collective; ends in a
+// barrier, so f's writes are seen by every rank after
+template <class S, class F>
+void vertex_map(basic_vertex_subset<S> &subset, F f) {
+  using V = basic_vertex_subset<S>;
+  const graph &g = *subset.g_;
+  if (subset.dense_) {
+    rt::parallel_for(V::chunks(g.last - g.first), [&](size_t c, size_t) {
+      for (uint64_t v = g.first + c * V::kGrain; v < subset.chunk_end(c); v++) {
+        if (subset.bits_->local(v))
+          f(static_cast<uint32_t>(v));
+      }
+    });
+  } else {
+    rt::for_range(subset.ids_.size(), V::kGrain,
+                  [&](size_t i) { f(subset.ids_[i]); });
+  }
+  S::sum(uint64_t{0});
+}

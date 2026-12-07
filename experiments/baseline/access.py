@@ -53,7 +53,8 @@ def build(app: str, strategy: str) -> None:
               help="Workers; 0 uses all cores. MPI strategies: 1 per rank.")
 @click.option("-k", "--runners", type=int, default=1, help="Runner tasks per worker.")
 @click.option("-r", "--rounds", type=int, default=3, help="Timed rounds after the warm-up.")
-@click.option("--src", "source", type=int, default=0, help="Source vertex, for apps that take one.")
+@click.option("--src", "source", type=int, default=None,
+              help="Source vertex, for apps that take one.")
 def run(
     app: str,
     graph: str,
@@ -63,7 +64,7 @@ def run(
     threads: int,
     runners: int,
     rounds: int,
-    source: int,
+    source: int | None,
 ) -> None:
     """Run APP on GRAPH, a symmetric GBBS binary graph (convert.py gbbs).
 
@@ -87,8 +88,7 @@ def run(
         str(binary),
         "-rounds",
         str(rounds),
-        "-src",
-        str(source),
+        *([] if source is None else ["-src", str(source)]),
         "-t",
         str(threads),
         "-k",

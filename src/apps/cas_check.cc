@@ -44,7 +44,7 @@ template <class T> bool check(const placement &where, uint64_t increments) {
   shared_array<T> c(where, counters);
   for (uint64_t i = c.first(); i < c.last(); i++)
     c.local(i) = 0;
-  strategy::sum(0);
+  strategy::sum(uint64_t{0});
 
   rt::for_range(increments, 64, [&](size_t i) {
     uint64_t j = (i + rank) % counters;
@@ -52,7 +52,7 @@ template <class T> bool check(const placement &where, uint64_t increments) {
     while (!cas(c, j, seen, static_cast<T>(seen + 1)))
       seen = read(c, j);
   });
-  strategy::sum(0);
+  strategy::sum(uint64_t{0});
 
   uint64_t total = 0, mismatched = 0;
   for (uint64_t i = c.first(); i < c.last(); i++) {
