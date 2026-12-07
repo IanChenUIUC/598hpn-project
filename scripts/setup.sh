@@ -2,7 +2,10 @@
 # Prepares CloudLab nodes for scripts/matrix.sh. Run on the first node:
 #   setup.sh RUN HOSTS [STEP...]
 # HOSTS is comma-separated, this node first; STEPs default to all of
-#   install    image/setup-ubuntu24.sh on every node, and ownership of REPO and DATA
+#   keys       CloudLab's experiment key (geni-get key) as every node's ssh key, so
+#              nodes reach each other without the agent of the first login, which
+#              must be made with ssh -A
+#   install   image/setup-ubuntu24.sh on every node, and ownership of REPO and DATA
 #   build      submodules and PageRank apps on every node (Ligra on this node only)
 #   download   GRAPHS into DATA/raw on this node, copied to the others
 #   convert    every node converts each graph to DATA/inputs/NAME.{bin,sgr},
@@ -11,18 +14,31 @@
 # Writes RUN/setup.log ("STEP seconds" per step) and RUN/HOST.log per node.
 #
 # Environment: REPO (/local/repository), DATA (/mydata), GRAPHS (space-separated
-# NAME=URL; a URL ending .txt.gz is a SNAP edge list, .csv.zip a Netzschleuder one).
+# NAME=URL of graph-tool .gt.zst files, as Netzschleuder serves them).
 set -euo pipefail
 
 REPO=${REPO:-/local/repository}
 DATA=${DATA:-/mydata}
-GRAPHS=${GRAPHS:-"orkut=https://snap.stanford.edu/data/bigdata/communities/com-orkut.ungraph.txt.gz
-friendster=https://snap.stanford.edu/data/bigdata/communities/com-friendster.ungraph.txt.gz
-twitter=https://networks.skewed.de/net/twitter_2009/files/twitter_2009.csv.zip"}
+GRAPHS=${GRAPHS:-"orkut=https://networks.skewed.de/net/soc_net_comms/files/orkut.gt.zst
+friendster=https://networks.skewed.de/net/soc_net_comms/files/friendster.gt.zst
+twitter=https://networks.skewed.de/net/twitter_2009/files/twitter_2009.gt.zst"}
 BASELINE=$REPO/experiments/baseline
 SSH=(-o StrictHostKeyChecking=accept-new)
 
 # per-node work, run through `setup.sh --here FUNCTION [ARG...]`
+
+keys_here() {
+  mkdir -p ~/.ssh
+  chmod 700 ~/.ssh
+  geni-get key > ~/.ssh/id_rsa
+  chmod 600 ~/.ssh/id_rsa
+  ssh-keygen -y -f ~/.ssh/id_rsa > ~/.ssh/id_rsa.pub
+  grep -qxFf ~/.ssh/id_rsa.pub ~/.ssh/authorized_keys2 2> /dev/null ||
+    cat ~/.ssh/id_rsa.pub >> ~/.ssh/authorized_keys2
+  # mpirun may have one node start the processes on another
+  grep -qx "Host node\*" ~/.ssh/config 2> /dev/null ||
+    printf "Host node*\n  StrictHostKeyChecking accept-new\n" >> ~/.ssh/config
+}
 
 install_here() {
   [[ -d /opt/ygm ]] || sudo bash "$REPO/image/setup-ubuntu24.sh"
@@ -45,7 +61,7 @@ build_here() {
 }
 
 convert_here() {
-  local ligra=$1 name url raw edges csr input
+  local ligra=$1 name url raw csr input
   cd "$BASELINE"
   export LD_LIBRARY_PATH
   LD_LIBRARY_PATH=$(uv run python -c "import pyarrow; print(pyarrow.get_library_dirs()[0])")
@@ -55,18 +71,7 @@ convert_here() {
     raw=$DATA/raw/$(basename "$url")
     csr=$DATA/csr/$name
     input=$DATA/inputs/$name
-    case $raw in
-      *.txt.gz) edges=$raw ;;
-      *.csv.zip)
-        # "# source, target" header, then "u,v\r" lines
-        edges=$DATA/raw/$name.txt.gz
-        uv run python -c 'import shutil, sys, zipfile
-shutil.copyfileobj(zipfile.ZipFile(sys.argv[1]).open("edges.csv"), sys.stdout.buffer)' "$raw" |
-          tr -d '\r' | tr , '\t' | gzip -1 > "$edges"
-        ;;
-      *) echo "unknown graph format: $raw" >&2; return 1 ;;
-    esac
-    timed "csr $name" uv run convert.py csr "$edges" "$csr" -t "$(nproc)"
+    timed "csr $name" uv run convert.py gt "$raw" "$csr" -t "$(nproc)"
     timed "gbbs $name" uv run convert.py gbbs "$csr" "$input"
     timed "galois $name" uv run convert.py galois "$csr" "$input"
     if ((ligra)); then
@@ -91,7 +96,7 @@ fi
 run=$1
 IFS=, read -ra hosts <<< "$2"
 steps=("${@:3}")
-((${#steps[@]})) || steps=(install build download convert settings)
+((${#steps[@]})) || steps=(keys install build download convert settings)
 mkdir -p "$run"
 run=$(cd "$run" && pwd)
 
@@ -156,7 +161,7 @@ settings() {
 for step in "${steps[@]}"; do
   start=$SECONDS
   case $step in
-    install | build | convert) everywhere "${step}_here" ;;
+    keys | install | build | convert) everywhere "${step}_here" ;;
     download | settings) $step >> "$run/${hosts[0]}.log" 2>&1 ;;
     *) echo "unknown step $step" >&2; exit 1 ;;
   esac
