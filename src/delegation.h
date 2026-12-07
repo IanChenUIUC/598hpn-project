@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 #include <vector>
 #include <ygm/comm.hpp>
 
@@ -36,6 +37,8 @@ inline ygm::comm *comm = nullptr;
 inline array_slot slots[kMaxArrays];
 inline std::atomic<bool> stopping{false};
 inline aligned_t poller_done;
+// requests this rank sent since reset_counters
+inline uint64_t reads = 0, cases = 0;
 
 template <class T> uint64_t to_bits(T value) {
   uint64_t bits = 0;
@@ -91,6 +94,7 @@ template <class T> T remote_read(int dest, uint32_t array, uint64_t index) {
     };
     c->async(source, on_reply, value, reply);
   };
+  reads++;
   pending p{};
   qthread_empty(&p.full);
   comm->async(dest, on_owner, rank, array, index,
@@ -109,6 +113,7 @@ bool remote_cas(int dest, uint32_t array, uint64_t index, T expected,
     auto on_reply = [](bool won, uintptr_t reply) { complete(reply, won); };
     c->async(source, on_reply, won, reply);
   };
+  cases++;
   pending p{};
   qthread_empty(&p.full);
   comm->async(dest, on_owner, rank, array, index, expected, desired,
@@ -200,6 +205,25 @@ struct delegation_strategy {
     d::comm->barrier();
     d::slots[a.state().id].array.store(nullptr, std::memory_order_release);
     machine::release(a.state().w);
+  }
+
+  // network operations this rank issued since reset_counters(): (name, count),
+  // the same names on every rank. messages counts requests and replies, sends
+  // the MPI sends YGM made of them
+  static std::vector<std::pair<const char *, uint64_t>> counters() {
+    namespace d = delegation_detail;
+    const auto &stats = d::comm->stats();
+    return {{"remote_reads", d::reads},
+            {"remote_cas", d::cases},
+            {"messages", stats.get_async_count()},
+            {"sends", stats.get_isend_count()},
+            {"send_bytes", stats.get_isend_bytes()}};
+  }
+  static void reset_counters() {
+    namespace d = delegation_detail;
+    d::reads = 0;
+    d::cases = 0;
+    d::comm->stats_reset();
   }
 
   static int rank() { return delegation_detail::rank; }

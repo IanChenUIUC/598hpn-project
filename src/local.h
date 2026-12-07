@@ -25,6 +25,12 @@ struct local_strategy {
   }
   template <class A> static void detach(A &) {}
 
+  // no network operations
+  static std::vector<std::pair<const char *, uint64_t>> counters() {
+    return {};
+  }
+  static void reset_counters() {}
+
   static int rank() { return 0; }
   static int ranks() { return 1; }
   static int first_machine_rank() { return 0; }

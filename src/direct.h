@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 #include "machine.h"
@@ -22,6 +23,8 @@ inline ucp_worker_h worker = nullptr;
 inline std::vector<ucp_ep_h> endpoints;
 inline std::atomic<bool> stopping{false};
 inline aligned_t poller_done;
+// UCX operations this rank issued since reset_counters
+inline uint64_t gets = 0, cswaps = 0;
 
 inline void check(ucs_status_t status, const char *what) {
   if (status == UCS_OK)
@@ -78,6 +81,7 @@ inline void wait_task(ucs_status_ptr_t request, pending &p) {
 }
 
 template <class T> T get(int owner, uint64_t address, ucp_rkey_h rkey) {
+  gets++;
   T value;
   pending p{};
   qthread_empty(&p.full);
@@ -91,6 +95,7 @@ template <class T> T get(int owner, uint64_t address, ucp_rkey_h rkey) {
 template <class T>
 bool compare_swap(int owner, uint64_t address, ucp_rkey_h rkey, T expected,
                   T desired) {
+  cswaps++;
   T compare = expected;
   T result = desired;
   pending p{};
@@ -281,6 +286,18 @@ struct direct_strategy {
     if (s.memh)
       d::check(ucp_mem_unmap(d::context, s.memh), "ucp_mem_unmap");
     machine::release(s.w);
+  }
+
+  // network operations this rank issued since reset_counters(): (name, count),
+  // the same names on every rank. remote_cas counts every cas, since all go
+  // through the card
+  static std::vector<std::pair<const char *, uint64_t>> counters() {
+    return {{"remote_reads", direct_detail::gets},
+            {"remote_cas", direct_detail::cswaps}};
+  }
+  static void reset_counters() {
+    direct_detail::gets = 0;
+    direct_detail::cswaps = 0;
   }
 
   static int rank() { return direct_detail::rank; }

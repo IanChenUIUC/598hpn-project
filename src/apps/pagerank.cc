@@ -3,6 +3,8 @@
 //   round <r> <seconds>   per timed round, after one untimed warm-up
 //   iterations <n>
 //   iteration <i> <seconds>   per iteration of the last run
+//   count <name> <n>          the strategy's network operations in the last
+//                             run, summed over ranks
 //   top <i> <vertex> <rank>   the 10 highest ranks; ties by lower vertex
 //
 // Usage: pagerank [-rounds R] [-maxiters N] [-t THREADS] [-k RUNNERS]
@@ -206,20 +208,28 @@ int main(int argc, char **argv) {
   if (root)
     std::printf("load_s %g\n", seconds_since(start));
 
+  strategy::reset_counters();
   pagerank_result result = pagerank(g, *degree, max_iters);
   for (long r = 0; r < rounds; r++) {
     result.ranks.reset();
+    strategy::reset_counters();
     start = std::chrono::steady_clock::now();
     result = pagerank(g, *degree, max_iters);
     if (root)
       std::printf("round %ld %g\n", r, seconds_since(start));
   }
+  std::vector<std::pair<const char *, uint64_t>> counts;
+  for (auto [name, n] : strategy::counters())
+    counts.emplace_back(name, strategy::sum(n));
 
   std::vector<std::pair<double, uint32_t>> best = top(g, *result.ranks);
   if (root) {
     std::printf("iterations %ld\n", result.iterations);
     for (size_t i = 0; i < result.seconds.size(); i++)
       std::printf("iteration %zu %g\n", i, result.seconds[i]);
+    for (auto [name, n] : counts)
+      std::printf("count %s %llu\n", name,
+                  static_cast<unsigned long long>(n));
     for (size_t i = 0; i < best.size(); i++)
       std::printf("top %zu %u %.10g\n", i, best[i].second, best[i].first);
   }
