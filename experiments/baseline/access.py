@@ -1,3 +1,4 @@
+import os
 import shlex
 import subprocess
 import sys
@@ -12,6 +13,8 @@ CMAKE_FLAGS = [
     "-DCMAKE_BUILD_TYPE=Release",
 ]
 STRATEGIES = ["local", "delegation", "direct"]
+# edge_map settings (src/edge_map.h), passed on to every rank when set
+EDGE_MAP_VARS = ["EDGE_MAP_MODE", "EDGE_MAP_GRAIN_VERTICES"]
 
 
 def execute(cmd: list[str]) -> int:
@@ -99,6 +102,8 @@ def run(
         launch += host_list(hosts, ranks)
     if ranks_per_machine:
         launch += ["-x", f"ACCESS_RANKS_PER_MACHINE={ranks_per_machine}"]
+    if launch:
+        launch += [x for var in EDGE_MAP_VARS if var in os.environ for x in ("-x", var)]
     cmd = [
         *launch,
         "numactl",

@@ -25,9 +25,8 @@ ITERATIONS=5
 # MPI (delegation, D-Galois) over UCX on InfiniBand: Ubuntu's
 # openmpi-mca-params.conf turns pml ucx off, and pml_ucx_devices defaults to mlx*
 export OMPI_MCA_pml=ucx OMPI_MCA_pml_ucx_devices=any
-# small dense chunks, so that -k runners all have work; mpirun passes the variable
-# to every rank
-export EDGE_MAP_GRAIN_VERTICES=${GRAIN:-16} OMPI_MCA_mca_base_env_list=EDGE_MAP_GRAIN_VERTICES
+# small dense chunks, so that -k runners all have work (access.py passes it on)
+export EDGE_MAP_GRAIN_VERTICES=${GRAIN:-16}
 
 run=$1 graph=$2
 IFS=, read -ra hosts <<< "$3"
