@@ -19,6 +19,9 @@ REPO=${REPO:-/local/repository}
 DATA=${DATA:-/mydata}
 PER=${PER:-16}
 ITERATIONS=5
+# MPI (delegation, D-Galois) over UCX on InfiniBand: Ubuntu's
+# openmpi-mca-params.conf turns pml ucx off, and pml_ucx_devices defaults to mlx*
+export OMPI_MCA_pml=ucx OMPI_MCA_pml_ucx_devices=any
 
 run=$1 graph=$2
 IFS=, read -ra hosts <<< "$3"
