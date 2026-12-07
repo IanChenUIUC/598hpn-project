@@ -22,3 +22,16 @@ target_include_directories(cc SYSTEM PRIVATE
   ${GFLAGS_INCLUDE_DIRS})
 target_link_libraries(cc grape-lite ${MPI_CXX_LIBRARIES} ${GLOG_LIBRARIES}
   ${GFLAGS_LIBRARIES} ${CMAKE_DL_LIBS})
+
+add_executable(pagerank pagerank.cc)
+target_include_directories(pagerank PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}"
+  "${GRAPE}"
+  "${GRAPE}/examples/analytical_apps")
+target_include_directories(pagerank SYSTEM PRIVATE
+  "${GRAPE}/thirdparty"
+  ${MPI_CXX_INCLUDE_PATH}
+  ${GLOG_INCLUDE_DIRS}
+  ${GFLAGS_INCLUDE_DIRS})
+target_link_libraries(pagerank grape-lite ${MPI_CXX_LIBRARIES} ${GLOG_LIBRARIES}
+  ${GFLAGS_LIBRARIES} ${CMAKE_DL_LIBS})

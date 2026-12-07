@@ -14,3 +14,8 @@ target_link_libraries(cc Galois::shmem LLVMSupport distbench)
 
 add_executable(cc_shm cc_shm.cpp)
 target_link_libraries(cc_shm Galois::shmem LLVMSupport lonestar)
+
+add_executable(pagerank pagerank.cpp)
+target_include_directories(pagerank PRIVATE
+  "${GALOIS}/lonestar/analytics/distributed/pagerank")
+target_link_libraries(pagerank Galois::shmem LLVMSupport distbench)
