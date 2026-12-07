@@ -10,7 +10,7 @@ BUILD = Path(__file__).resolve().parent / "build" / "access"
 CMAKE_FLAGS = [
     "-DCMAKE_BUILD_TYPE=Release",
 ]
-STRATEGIES = ["local"]
+STRATEGIES = ["local", "delegation"]
 
 
 def execute(cmd: list[str]) -> int:

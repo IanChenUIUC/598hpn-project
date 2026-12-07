@@ -1,6 +1,6 @@
 #pragma once
 
-// the build's strategy: -DACCESS_LOCAL
+// the build's strategy: -DACCESS_LOCAL | ACCESS_DELEGATION
 
 #include "edge_map.h"
 #include "graph.h"
@@ -11,6 +11,9 @@
 #if defined(ACCESS_LOCAL)
 #include "local.h"
 using strategy = local_strategy;
+#elif defined(ACCESS_DELEGATION)
+#include "delegation.h"
+using strategy = delegation_strategy;
 #else
 #error "no access strategy selected"
 #endif
