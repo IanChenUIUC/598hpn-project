@@ -3,6 +3,7 @@
 //   load_s <seconds>
 //   round <r> <seconds>      one line per timed round, after one untimed warm-up
 //   iterations <n>
+//   iteration <i> <seconds>  per iteration of the last run
 //   top <i> <vertex> <rank>  the 10 highest ranks; ties by lower vertex
 //
 // Usage: pagerank [-rounds R] [-maxiters N] <prefix>   (reads
@@ -35,11 +36,13 @@
 #include "math.h"
 
 #include <algorithm>
+#include <chrono>
 #include <iomanip>
 #include <vector>
 
 double* ranks = nullptr;
 long iterations = 0;
+std::vector<double> seconds;
 
 template <class vertex>
 struct PR_F {
@@ -99,8 +102,14 @@ void Compute(graph<vertex>& GA, commandLine P) {
 
   vertexSubset Frontier(n,n,frontier);
 
+  seconds.clear();
   long iter = 0;
   while(iter++ < maxIters) {
+    auto start = std::chrono::steady_clock::now();
+    auto lap = [&]() {
+      seconds.push_back(std::chrono::duration<double>(
+          std::chrono::steady_clock::now() - start).count());
+    };
     edgeMap(GA,Frontier,PR_F<vertex>(p_curr,p_next,GA.V),0, no_output);
     vertexMap(Frontier,PR_Vertex_F(p_curr,p_next,damping,n));
     //compute L1-norm between p_curr and p_next
@@ -108,10 +117,11 @@ void Compute(graph<vertex>& GA, commandLine P) {
       p_curr[i] = fabs(p_curr[i]-p_next[i]);
       }}
     double L1_norm = sequence::plusReduce(p_curr,n);
-    if(L1_norm < epsilon) break;
+    if(L1_norm < epsilon) { lap(); break; }
     //reset p_curr
     vertexMap(Frontier,PR_Vertex_Reset(p_curr));
     swap(p_curr,p_next);
+    lap();
   }
   Frontier.del();
   if (iter > maxIters) { ranks = p_curr; free(p_next); iterations = maxIters; }
@@ -144,6 +154,8 @@ int main(int argc, char* argv[]) {
                       return ranks[a] > ranks[b] || (ranks[a] == ranks[b] && a < b);
                     });
   std::cout << "iterations " << iterations << std::endl;
+  for (size_t i = 0; i < seconds.size(); i++)
+    std::cout << "iteration " << i << " " << seconds[i] << std::endl;
   std::cout << std::setprecision(10);
   for (long i = 0; i < k; i++)
     std::cout << "top " << i << " " << order[i] << " " << ranks[order[i]] << std::endl;

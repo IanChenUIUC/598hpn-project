@@ -2,6 +2,7 @@
 //   load_s <seconds>
 //   round <r> <seconds>   per timed round, after one untimed warm-up
 //   iterations <n>
+//   iteration <i> <seconds>   per iteration of the last run
 //   top <i> <vertex> <rank>   the 10 highest ranks; ties by lower vertex
 //
 // Usage: pagerank [-rounds R] [-maxiters N] [-t THREADS] [-k RUNNERS]
@@ -49,6 +50,7 @@ struct pr_f {
 struct pagerank_result {
   std::unique_ptr<shared_array<double>> ranks;
   long iterations;
+  std::vector<double> seconds; // per iteration
 };
 
 pagerank_result pagerank(const graph &g, shared_array<uint32_t> &degree,
@@ -66,8 +68,15 @@ pagerank_result pagerank(const graph &g, shared_array<uint32_t> &degree,
   });
   vertex_subset frontier = vertex_subset::all(g);
 
+  std::vector<double> seconds;
+  auto lap = [&](std::chrono::steady_clock::time_point start) {
+    seconds.push_back(
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - start)
+            .count());
+  };
   long iter = 0;
   while (iter++ < max_iters) {
+    auto start = std::chrono::steady_clock::now();
     edge_map(g, frontier, pr_f{*p_curr, *p_next, degree});
     vertex_map(frontier, [&](uint32_t i) {
       p_next->local(i) = damping * p_next->local(i) + added;
@@ -83,12 +92,15 @@ pagerank_result pagerank(const graph &g, shared_array<uint32_t> &degree,
     double l1 = 0;
     for (double p : partial)
       l1 += p;
-    if (strategy::sum(l1) < epsilon)
-      return {std::move(p_next), iter};
+    if (strategy::sum(l1) < epsilon) {
+      lap(start);
+      return {std::move(p_next), iter, std::move(seconds)};
+    }
     vertex_map(frontier, [&](uint32_t i) { p_curr->local(i) = 0; });
     std::swap(p_curr, p_next);
+    lap(start);
   }
-  return {std::move(p_curr), max_iters};
+  return {std::move(p_curr), max_iters, std::move(seconds)};
 }
 
 // rank 0: the kTop highest (rank, vertex), ties by lower vertex. collective
@@ -199,6 +211,8 @@ int main(int argc, char **argv) {
   std::vector<std::pair<double, uint32_t>> best = top(g, *result.ranks);
   if (root) {
     std::printf("iterations %ld\n", result.iterations);
+    for (size_t i = 0; i < result.seconds.size(); i++)
+      std::printf("iteration %zu %g\n", i, result.seconds[i]);
     for (size_t i = 0; i < best.size(); i++)
       std::printf("top %zu %u %.10g\n", i, best[i].second, best[i].first);
   }
