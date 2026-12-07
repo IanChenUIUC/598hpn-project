@@ -46,6 +46,8 @@ for i in range(params.nodes):
     node.disk_image = params.image
     if params.hardware:
         node.hardware_type = params.hardware
+    scratch = node.Blockstore("scratch%d" % i, "/mydata")
+    scratch.size = "500GB"
     nodes.append(node)
 
 if params.nodes > 1:

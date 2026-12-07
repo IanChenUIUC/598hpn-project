@@ -4,6 +4,7 @@ tmp
 
 # ignore the portal API key
 cloudlab.jwt
+cloudlab.pem
 
 .quarto
 *.sif

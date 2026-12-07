@@ -44,10 +44,11 @@ def build(app: str) -> None:
 @main.command()
 @click.argument("app")
 @click.argument("graph")
+@click.argument("extra", nargs=-1, type=click.UNPROCESSED)
 @click.option("-r", "--rounds", type=int, default=3, help="Timed rounds after the warm-up.")
-def run(app: str, graph: str, rounds: int) -> None:
+def run(app: str, graph: str, extra: tuple[str, ...], rounds: int) -> None:
     """Run APP on GRAPH, the prefix of a symmetric graph in Ligra's binary format
-    (GRAPH.config, GRAPH.adj, GRAPH.idx).
+    (GRAPH.config, GRAPH.adj, GRAPH.idx), passing EXTRA (after --) on to APP.
 
     APP prints load_s, then one untimed warm-up and a "round r seconds" line
     per timed round, then its result. Runs with memory interleaved across sockets
@@ -58,7 +59,7 @@ def run(app: str, graph: str, rounds: int) -> None:
     binary = BUILD / app
     if not binary.exists():
         raise click.ClickException(f"{binary} not found; run `build {app}` first")
-    sys.exit(execute(["numactl", "-i", "all", str(binary), "-rounds", str(rounds), graph]))
+    sys.exit(execute(["numactl", "-i", "all", str(binary), "-rounds", str(rounds), *extra, graph]))
 
 
 if __name__ == "__main__":

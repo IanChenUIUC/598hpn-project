@@ -1,6 +1,7 @@
 import shlex
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 import click
@@ -36,12 +37,25 @@ def build(app: str, strategy: str) -> None:
                  str(BUILD), "--target", f"{app}_{strategy}", "--parallel"]))
 
 
+def host_list(hosts: str, ranks: int) -> list[str]:
+    """mpirun -H giving each of the comma-separated HOSTS an equal share of RANKS; a
+    host named k times gets k shares."""
+    names = hosts.split(",")
+    if ranks % len(names):
+        raise click.ClickException(f"{ranks} ranks do not split evenly over {len(names)} hosts")
+    per = ranks // len(names)
+    return ["-H", ",".join(f"{h}:{k * per}" for h, k in Counter(names).items())]
+
+
 @main.command()
 @click.argument("app")
 @click.argument("graph", type=click.Path(exists=True, dir_okay=False))
+@click.argument("extra", nargs=-1, type=click.UNPROCESSED)
 @click.option("-s", "--strategy", type=click.Choice(STRATEGIES), default="local")
 @click.option("-n", "--ranks", type=int, default=1,
               help="MPI ranks, for strategies other than local.")
+@click.option("--hosts", default=None,
+              help="Comma-separated hosts sharing the ranks equally; default: this one.")
 @click.option(
     "-m",
     "--ranks-per-machine",
@@ -65,8 +79,11 @@ def run(
     runners: int,
     rounds: int,
     source: int | None,
+    hosts: str | None,
+    extra: tuple[str, ...],
 ) -> None:
-    """Run APP on GRAPH, a symmetric GBBS binary graph (convert.py gbbs).
+    """Run APP on GRAPH, a symmetric GBBS binary graph (convert.py gbbs), passing
+    EXTRA (after --) on to APP.
 
     APP prints load_s, a "round r seconds" line per timed round (after an untimed
     warm-up), then its result. Memory interleaved (numactl -i all). MPI strategies:
@@ -75,9 +92,11 @@ def run(
     binary = BUILD / f"{app}_{strategy}"
     if not binary.exists():
         raise click.ClickException(f"{binary} not found; run `build {app} -s {strategy}` first")
-    if strategy == "local" and (ranks != 1 or ranks_per_machine):
+    if strategy == "local" and (ranks != 1 or ranks_per_machine or hosts):
         raise click.ClickException("the local strategy runs on one rank")
     launch = [] if strategy == "local" else ["mpirun", "--bind-to", "core", "-n", str(ranks)]
+    if hosts:
+        launch += host_list(hosts, ranks)
     if ranks_per_machine:
         launch += ["-x", f"ACCESS_RANKS_PER_MACHINE={ranks_per_machine}"]
     cmd = [
@@ -93,6 +112,7 @@ def run(
         str(threads),
         "-k",
         str(runners),
+        *extra,
         graph,
     ]
     sys.exit(execute(cmd))
