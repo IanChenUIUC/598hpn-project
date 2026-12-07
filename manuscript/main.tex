@@ -1,16 +1,20 @@
-\documentclass{article}
-
-\usepackage{sty/notes}
-\usepackage{sty/math}
+\documentclass[sigconf,10pt,nonacm,natbib=false]{acmart}
+\settopmatter{printfolios=true,printccs=false,printacmref=false}
 
 \usepackage{booktabs}
-
-\title{ECE509/CS598HPN Fall 2026: Progress Report}
-\author{Ian Chen}
-\date{\today}
-
-\usepackage[backend=biber,style=numeric,defernumbers=true,url=false]{biblatex}
+\usepackage{graphicx}
+\usepackage[backend=biber,style=acmnumeric,url=false]{biblatex}
 \addbibresource{refs.bib}
+\setlength{\emergencystretch}{1em}
+
+\title{ECE509/CS598HPN Fall 2026: Final Report}
+
+\author{Ian Chen}
+\affiliation{%
+  \institution{University of Illinois Urbana-Champaign}%
+  \city{Urbana, IL}
+  \country{USA}%
+}
 
 \begin{document}
 
@@ -18,266 +22,259 @@
 
 \section{Introduction}
 
-\subsection{Motivation}
-%%% Motivation - what problem are you trying to solve and why?
-Graph analytics is a very well-studied problem, and useful in many situations.
-There are many optimized (parallel) algorithms for shared-memory machines, as well as shared-memory frameworks that realize them effectively, but are limited by the resources (memory, CPUs) of a single machine.
-Therefore, there has been significant work on libraries providing these algorithms for a distributed system~\cite{dathathri2018gluon,fan2018parallelizing}.
+There has been extensive research on the design and implementation of efficient parallel graph algorithms for shared memory.
+This has led to both research frameworks such as Ligra~\cite{shun2013ligra} and GBBS~\cite{dhulipala2021theoretically}, and widely used libraries for network analysis such as NetworKit~\cite{staudt2014networkit}.
+The shared-memory programming model simplifies the development and debugging of new algorithms, while this established software ecosystem facilitates the reuse of existing implementations.
+On the symmetrized Hyperlink2012 graph, with over 3.5 billion vertices, GBBS computes connected components in 25 seconds and exact $k$-core decomposition in 184 seconds using a single machine with 72 cores and 1 TB of RAM, a configuration comparable to those available on Amazon EC2.
+Nevertheless, graphs such as the private Yahoo! web graph, with 272 billion vertices and 5.9 trillion edges, exceed the memory capacity of such machines~\cite{dhulipala2021theoretically}.
 
-The programming model in each of these distributed frameworks often requires drastically different code from shared-memory code.
-This leads to additional engineering burden, especially as algorithms and implementations have to be re-written for a new target.
+Distributed graph processing frameworks such as D-Galois~\cite{dathathri2018gluon} and libgrape-lite~\cite{fan2018parallelizing} distribute the graph and computation across multiple machines.
+The irregular structure of graphs makes it difficult to balance computation across machines while minimizing communication between them.
+There has been extensive research addressing these challenges, including graph partitioning and replication strategies, load balancing, and communication optimizations~\cite{meng2024survey}.
+Distributed frameworks typically organize computation into rounds, allowing each machine to perform computations on its local graph partition before communicating updates to other machines.
+This organization enables optimizations such as aggregating messages and selectively synchronizing replicated vertex data.
 
-\paragraph{Performance gap.}
-Label propagation is a connectivity algorithm in which each vertex repeatedly takes the smallest label among its neighbors, which naturally fits the round-based model of distributed frameworks.
-We run it in D-Galois~\cite{dathathri2018gluon} over MPI on a single shared-memory machine, with 1 or 2 ranks, as well as in Galois's shared-memory runtime~\cite{nguyen2013lightweight} (Table~\ref{tab:cc-friendster}).
-We see little overhead from the distributed runtime itself (1.05$\times$ with one rank), but splitting the graph across two ranks costs 1.4$\times$, even though no network is involved.
-Moreover, Afforest~\cite{sutton2018optimizing}, a sampling-based algorithm that Galois provides only for shared memory, is 7.8$\times$ faster than label propagation in the same runtime.
-Most of the gap therefore comes from the algorithm Galois provides rather than its runtime, suggesting an opportunity to reuse shared-memory algorithms across machines, if the cost of their remote accesses can be kept low.
+The differences between shared-memory and distributed-memory programming models introduce additional engineering effort and complicate the reuse of existing algorithmic optimizations.
+To illustrate the potential performance implications, we compare implementations of connected components in Galois~\cite{nguyen2013lightweight} and D-Galois on the Friendster graph~\cite{leskovec2014snap} on a single machine (Table~\ref{tab:cc-friendster}).
+The overhead of running label propagation in D-Galois is relatively small: 1.05$\times$ with one MPI rank and 1.44$\times$ with two ranks, relative to shared-memory Galois.
+In contrast, Afforest~\cite{sutton2018optimizing}, a sampling-based connectivity algorithm provided by Galois only for shared memory, is 7.8$\times$ faster than label propagation in the same runtime.
+This motivates investigating whether optimized shared-memory algorithms can be efficiently realized in distributed memory.
+
+\begin{table}[t]
+    \caption{Connected components on Friendster on one machine, in seconds (minimum of 3 runs after 1 warm-up).
+    Afforest runs only in Galois's shared-memory runtime.}
+    \label{tab:cc-friendster}
+    \small
+    \begin{tabular}{lrrr}
+        \toprule
+                         & Shared memory & \multicolumn{2}{c}{D-Galois (MPI)} \\
+        \cmidrule(lr){3-4}
+                         &               & 1 process                          & 2 processes \\
+        \midrule
+        Afforest         & 1.20          &                                    &             \\
+        Label propagation & 9.37         & 9.81                               & 13.49       \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Realizing shared-memory graph algorithms efficiently in distributed memory is challenging because of the cost of fine-grained remote memory accesses.
+Graph algorithms are particularly sensitive to this cost due to their irregular memory access patterns, dependencies between successive accesses, and low computational intensity~\cite{meng2024survey}.
+Conventional distributed frameworks amortize communication costs by restructuring computations to communicate in bulk.
+To retain the flexibility of the shared-memory programming model, we instead investigate mechanisms for reducing and amortizing the cost of individual remote memory accesses.
+
+Several systems have been developed to support fine-grained operations on remote data.
+These systems employ two principal approaches: direct access, in which one-sided remote direct memory access (RDMA) operations access remote memory~\cite{zahka2022famgraph,chen2026dmg}, and delegation, in which operations are sent to and executed by the owner of the data~\cite{nelson2015latency,steil2023embracing}.
+Existing systems combine these approaches with additional techniques to improve performance, such as latency hiding, message aggregation, and access coalescing.
+Understanding the performance characteristics of these mechanisms can inform the design of distributed systems that support shared-memory graph algorithms.
+
+\noindent\textbf{Research question.} What factors govern the performance of fine-grained remote memory accesses in graph analytics, and what are their implications for the design of distributed graph processing systems?
+
+Existing systems for fine-grained remote memory access are substantial engineering efforts: Grappa and DMG, for example, comprise approximately 15,000 and 11,000 lines of code, respectively~\cite{nelson2015latency,chen2026dmg}.
+Furthermore, comparisons between complete systems make it difficult to isolate the performance implications of individual design decisions.
+Rather than developing a new graph processing system, we focus on measuring and understanding the mechanisms employed by existing systems.
+For this purpose, we implement a subset of Ligra's interface for distributed memory, supporting both direct access and delegation on the same application code.\footnote{\url{https://github.com/IanChenUIUC/598hpn-project}}
+Our preliminary evaluation of PageRank illustrates how the relative performance of direct access and delegation depends on the scheduling of computations and the organization of communication resources.
+We interpret these observations in light of prior work and discuss the additional challenges posed by dependencies between memory accesses and synchronization requirements in other graph algorithms.
+We also describe our experience developing the experimental infrastructure, including the difficulties of supporting atomic operations.
+
+\section{Related Work}
+\label{sec:related-work}
+
+\paragraph{Latency of remote operations.}
+One-sided RDMA operations reduce the latency of remote memory accesses by bypassing the remote CPU, whereas delegation requires the remote CPU to execute the requested operation.
+However, even with RDMA, the latency of remote accesses is substantial relative to the amount of computation performed between accesses in graph algorithms~\cite{nelson2015latency,chen2026dmg}.
+Both approaches can hide this latency by multiplexing independent computations onto each core.
+Grappa~\cite{nelson2015latency} uses lightweight user-level threads that suspend while waiting for delegated operations to complete, while DMG~\cite{chen2026dmg} uses coroutines to overlap RDMA operations with other computations.
+In both cases, minimizing scheduling overhead is important given the fine granularity of the computations.
+
+\paragraph{Throughput of remote operations.}
+Fine-grained remote accesses can saturate the operation rate of network interface cards (NICs) without fully utilizing the available network bandwidth.
+For example, Grappa's authors measured a peak throughput of 3.2 million 8-byte RDMA writes per second on their hardware, compared to a theoretical wire-rate limit of over 76 million~\cite{nelson2015latency}.
+Grappa and YGM~\cite{nelson2015latency,steil2023embracing} address this problem by aggregating delegated operations destined for the same machine into larger messages.
+Although buffering operations for aggregation can increase their individual latency, multiplexing independent computations allows other work to proceed in the meantime.
+Furthermore, increasing the concurrency of computations creates additional opportunities for aggregation~\cite{nelson2015latency,steil2023embracing}.
+Systems using direct access can similarly reduce the number of network operations by merging reads to contiguous memory locations, as in FAM-Graph~\cite{zahka2022famgraph} and DMG~\cite{chen2026dmg}.
+Even when accesses are not contiguous, doorbell batching can amortize CPU and PCIe overhead by notifying the NIC of multiple queued operations with a single register write~\cite{chen2026dmg}.
+Unlike aggregation and access merging, it does not reduce the number of network messages.
+
+\paragraph{Atomicity of remote updates.}
+Parallel graph algorithms frequently rely on atomic operations to synchronize concurrent updates to vertex attributes.
+Although RDMA provides atomic operations such as compare-and-swap (CAS), their atomicity with respect to operations performed by the CPU on the same memory is not generally guaranteed~\cite{nelson2015latency}.
+Delegation avoids this difficulty by executing both local and remote updates on the CPUs of the machines owning the data.
+Grappa further ensures atomicity without atomic instructions by assigning memory locations to individual cores and serializing operations on each location~\cite{nelson2015latency}.
+Alternatively, systems can organize computation and data placement to avoid remote atomic operations altogether.
+
+\paragraph{Exploiting application semantics.}
+Knowledge of the computation can enable optimizations that would be difficult to realize through a general-purpose remote memory access interface.
+For example, FAM-Graph~\cite{zahka2022famgraph} exploits the fact that the graph topology is read-only during many graph computations, placing the adjacency lists in remote memory while retaining mutable vertex attributes in local memory.
+This both avoids remote atomic operations and simplifies the retrieval of adjacency lists.
+Similarly, operations whose results are not needed by the issuing computation can be sent asynchronously without waiting for individual replies.
+YGM adopts this principle throughout its programming interface, allowing applications to expose more opportunities for message aggregation~\cite{steil2023embracing}.
+
+\paragraph{Case study: DMG.}
+DMG~\cite{chen2026dmg} illustrates how the organization of computation and data can complement the communication mechanisms described above.
+Its graph representation embeds the adjacency lists of low-degree vertices directly in their index entries, eliminating a dependent remote read.
+For larger adjacency lists, DMG arranges the lists of consecutive vertices in contiguous memory regions.
+By processing batches of consecutive vertices together, workers can exploit this layout through merged and batched RDMA reads.
+
+DMG also adapts its mechanism for propagating updates according to the characteristics of each iteration.
+During sparse iterations, it performs updates directly on remote memory using RDMA reads and CAS operations.
+During dense iterations, compute nodes cache the attributes of their assigned vertices and redistribute update candidates in batches to nodes holding the corresponding attributes, where the updates can be applied locally~\cite{chen2026dmg}.
+Thus, the choice between direct remote operations and moving computation to the data depends in part on the density of updates and the resulting opportunities for batching.
+
+\paragraph{Other communication mechanisms.}
+CXL-based memory sharing provides an alternative approach to accessing remote data through ordinary CPU load and store instructions.
+Recent work such as cMPI~\cite{wang2025cmpi} investigates the use of CXL shared memory for inter-node communication.
+Our study is limited to communication over conventional networks and does not evaluate CXL.
+
+\section{Evaluation}
+\label{sec:evaluation}
+
+\subsection{Experimental Design}
+
+The mechanisms described in Section~\ref{sec:related-work} improve communication performance both by reducing the number of remote operations and by reducing or amortizing the cost of servicing individual accesses.
+We focus on the latter by executing the same graph computation using two implementations of remote memory access: direct access and delegation.
+
+Our library provides a subset of Ligra's interface for distributed memory.
+We partition the graph into contiguous ranges of vertices with approximately equal numbers of edges, and use shared memory for accesses within a machine.
+To hide the latency of remote accesses, each core multiplexes multiple lightweight tasks.
+When a task issues a remote access, it suspends until the operation completes, allowing other tasks to execute in the meantime.
+
+Since our objective is to investigate existing mechanisms rather than develop new ones, we build on existing communication and threading libraries wherever possible.
+We implement direct access using UCX~\cite{shamis2015ucx}, a communication framework supporting one-sided RDMA operations, and delegation using YGM~\cite{steil2023embracing}, an asynchronous messaging library that provides message aggregation.
+Both implementations use MPI for process coordination and Qthreads~\cite{wheeler2008qthreads} for lightweight task scheduling.
+
+Our evaluation focuses on dense PageRank.
+At the beginning of each iteration, we compute each vertex's contribution to its neighbors.
+Each task then processes a subset of destination vertices, reading and accumulating the contributions of their neighbors.
+Although these reads are independent within the traversal, each task issues them sequentially through our remote memory access interface.
+Consequently, the number of outstanding remote reads is bounded by the number of lightweight tasks.
+Furthermore, because each destination vertex is updated by a single task on its owning machine, the computation does not require remote atomic operations.
+This allows us to study remote reads independently of the difficulties with atomic operations described in Section~\ref{sec:implementation}, which also motivated our choice of workload.
+
+We primarily evaluate performance on the Orkut graph (3.07 million vertices and 234 million directed edge entries), and use the smaller Web-Google graph (0.88 million vertices and 10.2 million directed edge entries) to investigate factors affecting the performance of our implementations~\cite{leskovec2014snap}.
+We vary the number of machines while keeping the graph fixed, thereby varying both the available computational resources and the number of remote accesses.
+For a given machine count, both implementations perform the same logical remote reads.
+We also measure the performance of D-Galois as a reference point, but do not attempt to reproduce its communication optimizations, such as bulk synchronization of replicated vertex data~\cite{dathathri2018gluon}.
+Both graphs fit in the memory of a single machine; our objective is to investigate communication performance rather than demonstrate scalability to larger graphs.
+
+We conduct our experiments on eight CloudLab c6220 machines, each equipped with two 8-core Intel Xeon E5-2650 v2 processors, 64 GB of memory, and a Mellanox ConnectX-3 NIC connected over 56 Gb/s InfiniBand.
+YGM runs over Open MPI, which we configure to communicate through UCX over the same InfiniBand network as direct access.
+Unless otherwise specified, we use 16 ranks per machine, with one worker per rank, and multiplex 64 tasks per worker for direct access and 256 for delegation.
+We assign work to these tasks in chunks of 16 vertices for Orkut and 4 vertices for Web-Google.
+For each configuration, we execute five iterations of PageRank in a single run and report the minimum iteration time.
+
+\subsection{Results}
+
+\paragraph{Runtime comparison.}
+Table~\ref{tab:pagerank-orkut} compares the performance of direct access and delegation on the Orkut graph as we increase the number of machines.
+Although direct access avoids processing individual read requests on the remote CPU, delegation outperforms direct access by 1.6--3.1$\times$ across the multi-machine configurations.
+Both implementations perform comparably to D-Galois on a single machine, but are substantially slower across multiple machines.
+We examine two factors affecting the relative performance of our implementations: the opportunities for message aggregation and the attainable throughput of direct access.
 
 \begin{table}[t]
     \centering
+    \caption{PageRank iteration time on Orkut, in seconds.}
+    \label{tab:pagerank-orkut}
+    \small
     \begin{tabular}{lrrrr}
         \toprule
-                    & \multicolumn{2}{c}{Shared memory} & \multicolumn{2}{c}{Distributed (MPI)}                                              \\
-        \cmidrule(lr){2-3} \cmidrule(lr){4-5}
-                    & Afforest                          & Label prop                            & Label prop (1 rank) & Label prop (2 ranks) \\
+                   & \multicolumn{4}{c}{Number of machines} \\
+        \cmidrule(lr){2-5}
+        Strategy   & 1    & 2     & 4     & 8     \\
         \midrule
-        Runtime (s) & 1.20                              & 9.37                                  & 9.81                & 13.49                \\
+        Direct     & 0.23 & 16.3  & 30.1  & 21.3  \\
+        Delegation & 0.23 & 9.94  & 11.4  & 6.94  \\
+        \midrule
+        D-Galois   & 0.21 & 0.095 & 0.042 & 0.026 \\
         \bottomrule
     \end{tabular}
-    \caption{
-        \textbf{Comparison of single-machine connected components:}
-        We run Galois in shared- or distributed-memory modes on the Friendster~\cite{leskovec2014snap} network.
-        For shared-memory Galois, the Afforest connectivity algorithm performs 7.8$\times$ faster than the label propagation algorithm.
-        Moreover, we find an overhead of 1.4$\times$ from splitting across MPI ranks (from 1 to 2 ranks) in distributed Galois, even on a single machine.
-        Results are reported as the minimum of 3 runs, with 1 warmup.
-    }
-    \label{tab:cc-friendster}
 \end{table}
 
-A fundamental reason why different code is required to obtain good performance is the different cost model: shared-memory code assumes that any access is cheap, but a remote access costs many times more than a local one.
-Moreover, graph codes inherently have many sequential dependencies, have little work per access, and have unpredictable and uneven accesses \cite{meng2024survey}.
-Distributed frameworks restructure algorithms into rounds to avoid waiting on each access~\cite{dathathri2018gluon}.
+\paragraph{Effect of concurrency.}
+Since each task waits for its remote read to complete before issuing another, increasing the number of tasks can expose more opportunities for message aggregation in delegation.
+Figure~\ref{fig:pagerank-concurrency} shows the effect of varying the number of tasks per core on Web-Google across eight machines.
+Increasing the number of tasks from 16 to 1024 increases the average number of YGM messages per MPI send from 1.1 to 5.5 and the throughput of delegation by 1.9$\times$.
+In contrast, the throughput of direct access peaks at 64 tasks per core and decreases with further increases in concurrency.
 
-There are several prior systems designed to reduce the cost of remote accesses, leading to code that behaves similarly to shared memory.
-These systems typically take one of two approaches: accessing remote memory directly, or delegating the operation to the owner of the memory~\cite{zahka2022famgraph,chen2026dmg,nelson2015latency}.
-To our knowledge, a direct comparison of these two approaches has not been performed, with existing evaluations comparing entire systems (and so cannot separate the effect of the access method from the rest of the design).
-
-\subsection{Related work}
-%%% Related work - survey of related work, and how is your project different
-Direct approaches access memory on another machine using one-sided RDMA, without involving the remote CPU~\cite{zahka2022famgraph,chen2026dmg}.
-Delegation instead sends each operation to the owner of the memory, which executes it and replies if needed~\cite{nelson2015latency,steil2023embracing}.
-Each system combines its approach with further techniques: FAM-Graph tiers data between local and remote memory and prefetches it, DMG merges and batches reads and switches update strategy between iterations, and Grappa aggregates small requests into larger messages.
-To our knowledge, a direct comparison between them has not been tested.
-
-CXL memory sharing offers a further way to reach remote memory, through loads and stores to a shared pool.
-On real hardware, however, cMPI finds that with the cache flushing needed for coherence it has higher latency than RoCEv2 and InfiniBand, and such pooled memory often lacks a mechanism to enforce atomicity across nodes~\cite{wang2025cmpi}.
-We do not evaluate it here.
-
-\subsection{Our approach}
-%%% Solution sketch
-We adapt applications from Ligra~\cite{shun2013ligra}, a shared-memory graph framework, to a small library with a similar interface that accesses remote memory either through one-sided RDMA or by delegating each operation to the owner of the memory.
-The library is a measuring instrument rather than a competitive system: because both strategies run the same application code, differences between them reflect how remote accesses are performed.
-
-We implement these strategies with UCX~\cite{shamis2015ucx} and YGM~\cite{steil2023embracing}, and compare them against each other.
-We use shared-memory and distributed-memory systems as reference points.
-Our goal is to compare the two strategies rather than to build a production system.
-
-\subsection{Key challenges}
-%%% Key challenges you need to overcome
-\paragraph{Atomic operations.}
-Shared-memory graph codes rely on atomic updates to stay correct: for example, when several threads race to lower a vertex's label, compare-and-swap ensures that none of them overwrites a smaller label.
-Across machines, a vertex can also be updated from another machine, so each update must be atomic with respect to both remote updates and those made locally by the owner of the vertex.
-
-\paragraph{Scheduling overhead.}
-Graph codes do little work per access, so a core that stops at each remote access spends most of its time waiting.
-Latency hiding avoids this by giving each core many tasks, so that it can run another task whenever one is waiting on a remote access~\cite{nelson2015latency}.
-Because our measurements are trying to capture the communication overhead, our goal is to minimize all other overheads.
-To minimize the overhead from scheduling many concurrent tasks, we reuse Qthreads~\cite{wheeler2008qthreads}, a user-level threading runtime.
-This runtime is designed to allow for millions of concurrent tasks, allowing us to handle the many concurrent fine-grained accesses of both strategies.
-
-\section{Materials and Methods}
-
-%%% Implementation and evaluation plan
-%%% Progress made so far
-
-Our library uses the same interface as Ligra, providing basic concurrency primitives such as \texttt{parallel\_for} alongside the \texttt{edge\_map} and \texttt{vertex\_subset} collectives.
-This will allow faithful translation of several of Ligra's applications, such as BFS, connected components and PageRank.
-Accesses that may be remote will use the library's read and compare-and-swap, each implemented by one of two strategies: RDMA or delegation.
-
-In the RDMA strategy, a read will be a UCX get, and an update a UCX remote compare-and-swap.
-In the delegation strategy, a read will be a YGM message to the owner of the memory, which replies with the value, and an update a YGM message asking the owner to perform the compare-and-swap and reply with the result.
-In both strategies, the task that issued the access will be suspended until it completes, and we will run many tasks per core on Qthreads so that the core can run other tasks in the meantime.
-
-We will distribute the graph with a simple static partition scheme, assigning each machine a range of vertices with equal numbers of edges.
-We will compare against the Ligra code we translate from in shared memory, and D-Galois and libgrape-lite~\cite{fan2018parallelizing} in distributed memory, as reference points.
-
-\paragraph{Communication libraries.}
-RDMA requires three things from a communication library: remote reads, remote compare-and-swap, and a completion signal for each operation, so that only the task waiting on that operation is resumed.
-Delegation instead benefits from aggregation, which combines many small messages to the same destination into larger ones, as in Grappa~\cite{nelson2015latency}.
-LCI~\cite{yan2025lci} is a communication library for multithreaded runtimes, but it provides no remote compare-and-swap.
-MPI is the standard interface for distributed-memory programming, but our understanding of Open MPI's UCX-based one-sided implementation is that compare-and-swap takes a lock per target and gives no completion signal for individual operations.
-
-We therefore build RDMA directly on UCX~\cite{shamis2015ucx}, a communication framework that provides one-sided operations across network hardware, with remote reads, remote compare-and-swap and per-operation completion signals in its public interface.
-For delegation, we use YGM~\cite{steil2023embracing}, an asynchronous messaging library built on MPI that performs this aggregation.
-In both cases, Open MPI launches and coordinates the processes of our library.
-
-\paragraph{Limitations.}
-We focus on the simplest design that differs only in these two strategies.
-This isolates the effect of how remote memory is accessed, but the further techniques that prior systems combine with these approaches, such as partitioning and load-balancing strategies, are neither evaluated nor compared.
-Our results will therefore compare the two strategies in their simplest form, and will not predict how complete systems built on them would perform.
-
-\paragraph{Experimental design.}
-We will compare the performance of RDMA and delegation on three applications that differ in the size of the graph's active set (i.e., the vertices whose edges must be processed) per step.
-In BFS, only the frontier of newly reached vertices is active.
-In connected components, every vertex starts active, and afterwards only vertices whose labels changed in the previous step are active.
-In PageRank, every vertex is active in every step.
-We will run on 4 CloudLab nodes, on several graphs with 5--50 billion edges, ranging from ones that fit in the memory of one machine to ones that do not.
-
-\paragraph{Progress so far.}
-We are now developing the graph library, following a more in-depth literature review and initial testing of its communication and threading components.
-We have built and set up UCX and YGM for communication across a pair of CloudLab machines, and used them to run a microbenchmark of latency hiding.
-
-This microbenchmark is an integration test of UCX, YGM and Qthreads before we build the library, and compares optimistic circumstances for each strategy.
-UCX reduces the relative cost of remote access by decreasing the latency, and here performs only reads, without compare-and-swap, while YGM reduces the cost by aggregating multiple operations, and here sends every operation to a single peer.
-Each task spins for a fixed time as mock work, then reads a random element on another machine and suspends until the value arrives (Table~\ref{tab:access-cost}).
-We run it between two CloudLab m510 nodes,\footnote{On these nodes, UCX offloads remote reads to the network card, but falls back to software on the owner's CPU for remote compare-and-swap, because the card supports only some of the atomic operations that UCX requires.} with two cores per node, using either UCX or YGM.
-In this scenario, UCX uses less CPU time per read at every setting, though these results are not indicative of real graph workloads.
-
-\begin{table}[t]
+\begin{figure}[t]
     \centering
-    \begin{tabular}{lrrrrrr}
-        \toprule
-                  & \multicolumn{3}{c}{UCX} & \multicolumn{3}{c}{YGM}                                               \\
-        \cmidrule(lr){2-4} \cmidrule(lr){5-7}
-                  & 0.5 $\mu$s              & 1 $\mu$s                & 2 $\mu$s & 0.5 $\mu$s & 1 $\mu$s & 2 $\mu$s \\
-        \midrule
-        16 tasks  & 1.68                    & 1.67                    & 1.58     & 3.07       & 3.03     & 2.83     \\
-        64 tasks  & 1.64                    & 1.63                    & 1.54     & 2.42       & 2.35     & 2.31     \\
-        256 tasks & 1.77                    & 1.67                    & 1.61     & 4.48       & 4.49     & 4.01     \\
-        \bottomrule
-    \end{tabular}
-    \caption{
-        \textbf{CPU time per remote read:}
-        We measure CPU time ($\mu$s) per remote read on a mock workload, with latency hiding, with 16, 64, or 256 concurrent tasks per core and 0.5, 1, or 2 $\mu$s of mock work per read, which is excluded from the CPU time.
-        We report the median of 3 runs of 200,000 reads per core.
-        UCX costs 1.5--1.8 $\mu$s per read at every setting, and YGM 2.3--4.5 $\mu$s.
-    }
-    \label{tab:access-cost}
-\end{table}
+    \includegraphics[width=0.95\columnwidth]{concurrency_plot.pdf}
+    \caption{Remote-read throughput on Web-Google across eight machines as the number of tasks per core increases. Throughput is reported in millions of reads per second per machine.}
+    \label{fig:pagerank-concurrency}
+\end{figure}
 
-\section{Future Work}
- %%% Tentative timeline for remaining work.
-Our first goal is a distributed BFS using the delegation strategy on CloudLab, after which we will add the RDMA implementation.
-The main challenge in the RDMA implementation is keeping remote compare-and-swap atomic with respect to the owner's own updates, since atomics performed by the network card are not generally atomic with CPU atomics on the same memory.
-Afterwards, we will conduct our experiments on multiple algorithms.
+\paragraph{Throughput of direct access.}
+We find that the throughput of direct access is particularly sensitive to the number of ranks per machine.
+On Web-Google across eight machines, reducing the number of ranks per machine from 16 to 4 increases remote-read throughput from 0.81 to 4.43 million reads per second per machine, despite using only a quarter of the available cores.
+The resulting iteration time of 0.25 seconds is lower than the 0.295 seconds achieved by delegation with 16 ranks per machine.
+Thus, changes in implementation configuration can reverse the relative performance of the two strategies.
 
-\section{Delta from first report}
-%%% What new sections/sub-sections were added, and which sections were heavily edited.
-Since the first report, the direction of the project has changed.
-We originally planned a new library that accesses remote memory only through one-sided RDMA, with lightweight tasks hiding its latency.
-A more in-depth literature review found far more prior work on both direct access and delegation than we expected, and showed how much work a competitive library requires: Grappa~\cite{nelson2015latency} and DMG~\cite{chen2026dmg} are about 15K and 11K lines of code.
-A new system was therefore unlikely to be competitive, while this prior work leaves open how the two approaches compare when nothing else differs.
-We now instead use a small library as a measuring instrument, comparing RDMA and delegation on the same application code.
+\section{Discussion}
 
-The motivation is unchanged: distributed graph frameworks require code that differs from shared-memory code, and we still want to bring them closer to shared memory so that shared-memory algorithms can be reused.
-We also keep the Ligra-style interface and the use of lightweight tasks to hide latency, now for both strategies.
-We have made substantial progress on integrating existing tools: UCX and YGM both now run under Qthreads across CloudLab machines.
+Latency hiding and message aggregation are complementary mechanisms in delegation-based systems.
+Grappa's evaluation of PageRank illustrates the relationship between the concurrency of computations and message aggregation~\cite{nelson2015latency}.
+Although YGM is designed for asynchronous operations~\cite{steil2023embracing}, our results illustrate that opportunities for aggregation can also arise when individual tasks wait for their results.
+The scheduling of computations is therefore important not only for tolerating the latency of remote accesses, but also for amortizing their communication costs.
 
-Every section has been heavily edited.
+In contrast, the throughput of direct access in our implementation appears to be limited by factors other than the number of outstanding operations.
+In their evaluation of FaSST, Kalia et al. demonstrate that increasing the number of active queue pairs can substantially reduce RDMA read throughput, particularly on ConnectX-3 NICs~\cite{kalia2016fasst}.
+This provides a possible explanation for the improvement we observe when reducing the number of ranks per machine.
+However, our experiments do not isolate the effect of the number of connections, since changing the number of ranks also changes the organization of computation.
 
-\section{AI use Acknowledgement}
-%%% AI use acknowledgement (if applicable, see AI use policy below)
+The opportunities for hiding latency and amortizing communication costs depend on the dependencies between memory accesses.
+In our PageRank implementation, the reads of neighboring vertex attributes are independent, and could therefore be issued concurrently without introducing additional lightweight tasks.
+This is not possible for successive reads along a path in the union-find forest used by Afforest, discussed in the Introduction~\cite{sutton2018optimizing}.
+Instead, the latency of these reads must be hidden by interleaving independent traversals or other independent computations.
+Furthermore, concurrent modifications to the forest introduce synchronization requirements that are absent in our PageRank traversal.
 
-The authors declare the interactive use of assistive AI for generation of software codes and experimental scripts.
-The authors acknowledge full responsibility for the content and conclusions presented.
+Thus, although algorithms such as Afforest can substantially reduce computational work relative to label propagation, realizing these savings in distributed memory also requires efficient mechanisms for scheduling dependent computations and synchronizing remote updates.
+Our preliminary investigation addresses only a relatively simple class of access patterns; studying more refined implementations and workloads with different dependencies and synchronization requirements would help us understand how to realize a broader range of shared-memory algorithms efficiently in distributed memory.
+
+\section{Implementation Experience}
+\label{sec:implementation}
+
+\paragraph{Library selection.}
+We sought to reuse existing communication and threading libraries to minimize engineering effort and benefit from their existing optimizations.
+The choice of communication library is constrained not only by the operations it supports, but also by how the completion of these operations can be coordinated with task scheduling.
+In addition to remote reads and CAS, our direct-access implementation requires notification of individual operation completions so that suspended tasks can be resumed independently.
+We considered LCI~\cite{yan2025lci}, which does not provide remote CAS, and MPI's one-sided interface, which does not provide a request-based variant of CAS.
+We instead selected UCX~\cite{shamis2015ucx}, which satisfies these requirements.
+For delegation, we selected YGM for its support for message aggregation~\cite{steil2023embracing}.
+We also conducted preliminary microbenchmarks of task suspension and resumption using Boost.Fiber, TBB, and Qthreads, selecting Qthreads for its low scheduling overhead.
+
+\paragraph{Process organization.}
+We initially organized computation into multiple workers within each MPI process, allowing workers on the same machine to share memory naturally.
+However, integrating communication progress with task scheduling requires careful consideration of how communication resources are shared among workers.
+For YGM, we created a separate communicator for each worker, but encountered communication bottlenecks and difficulties integrating its process-oriented communication model with multithreaded execution.
+We instead adopted a process-per-core organization, using MPI shared-memory windows to retain inexpensive memory accesses within each machine.
+This simplified the integration of both communication libraries, although in our direct-access implementation it also coupled the number of communication endpoints to the number of workers.
+As our rank-count experiment illustrates, the resulting organization can have substantial performance consequences.
+
+\paragraph{Atomic operations.}
+Supporting atomic updates proved particularly challenging for direct access.
+Ordinarily, we would like to use CPU atomic instructions for local updates and RDMA atomic operations for remote updates.
+However, these operations are not generally guaranteed to be atomic with respect to one another~\cite{nelson2015latency}.
+We therefore route all CAS operations through UCX, including those targeting local memory, sacrificing the inexpensive local CPU atomic path and requiring care in the selection of compatible transports.
+Thus, supporting atomic updates across machines can complicate even the implementation of local memory accesses.
+
+Although we were able to use hardware atomic operations through UCX on Mellanox ConnectX-5 NICs, UCX fell back to software implementations on the ConnectX-3 NICs available for our evaluation.
+This is because the high-level UCX interface requires support for a broader set of atomic operations than our implementation needs.
+Rather than implement these operations using UCX's lower-level transport interface, we restricted our evaluation to dense PageRank.
+
+\paragraph{Development and experimentation.}
+We considered using QEMU virtual machines and Soft-RoCE to facilitate local development.
+We ultimately found it simpler to run multiple MPI processes within a container on a single machine, with groups of processes representing separate machines in our library.
+This allowed us to test the distributed application code locally without emulating the network itself.
+
+Once the infrastructure was in place, adapting Ligra's implementations of BFS, connected components, and PageRank to our interface was relatively straightforward.
+The more substantial engineering effort was in developing the underlying infrastructure and configuring the experimental environment.
+Between these tasks and obtaining suitable network hardware on CloudLab, relatively little time remained for performance tuning and experimentation.
+
+\section{AI Use Acknowledgement}
+The author declares the interactive use of assistive AI for generation of software code and experimental scripts, understanding prior literature, and drafting and revising this report.
+The author acknowledges full responsibility for the content and conclusions presented.
 
 \printbibliography
 
 \end{document}
-
-% Motivation - what problem are you trying to solve and why?
-
-% Processing and analyzing very large graphs is central to many fields including machine learning, bioinformatics, and analysis of social/web networks.
-% Recent work has shown that a single machine available for rent on a typical cloud platform (72 cores and 1TB of memory) can efficiently process graphs with billions of edges \cite{dhulipala2021theoretically}.
-% Beyond this scale, or when data is already spread across a cluster, distributed processing is necessary.
-% However, graph algorithms have inherent sequential dependencies, skewed workloads, and frequent, high-volume communication \cite{meng2024survey}, so distributed systems are often far less efficient than shared-memory ones, sometimes slower than a single thread \cite{mcsherry2015scalability}.
-
-% Existing distributed graph systems take one of two approaches.
-% The most common is message passing, typically using MPI, the standard for distributed-memory programming.
-% Because each network message is expensive, these systems collect many small updates into large batches and exchange them in globally synchronized rounds \cite{dathathri2018gluon,zhu2016gemini}.
-% While this reduces communication overhead, it introduces synchronization overhead, delays dependent updates until the next round, and makes skewed workloads difficult to balance.
-% Moreover, it requires restructuring algorithms around these rounds, so algorithms written for a single machine cannot be reused.
-% The alternative, distributed shared memory, preserves the familiar programming model by letting programs access memory on other machines as if it were local, but the latency of each remote access has historically made it too slow \cite{nelson2014grappa}.
-
-% A recent preprint~\cite{mohammadiporshokooh2026overcoming} combines HPX runtime system, with its distributed containers and asynchronous constructs, to graph processing with NWGraph graph data structures.
-% HPX supports asynchronous remote function invocations, sending data to a remote node that executes it once it has all the data.
-% It makes use of work-stealing to enable much more fine-grained parallelism than previous systems.
-
-% Similarly, Tulle also aggressive uses work-stealing to overlap communication and computation and effectively utilize compute.
-% It deviates from existing work in that it uses one-sided RDMA reads for fetching remote graph data to execute data locally.
-% We expect this simpler approach to reduce any overhead from scheduling HPX futures.
-
-% Therefore, the question we ask is: \emph{can lightweight concurrency effectively hide the latency of fine-grained, irregular graph accesses over one-sided RDMA?}
-
-% As an initial experiment, we compared a state-of-the-art distributed-memory graph library (Galois) against a corresponding shared-memory library (GBBS).
-% We find that even on a single node, the shared-memory library greatly outperforms the distributed-memory library.
-% This illustrates the inefficiency, both algorithmically due to limitations in the programming interface, and in terms of system design, associated with distributed graph processing.
-
-% Galois~\cite{nguyen2013lightweight} has both multi-node and multi-core parallelism, using the Gluon~\cite{dathathri2018gluon} for its communication (we use message passing via Open MPI).
-% We compare the Galois' label-propagation algorithm for connected components, which is recommended for distributed environments.
-% Each node gets the label of the smallest of its neighbors, which will converge to nodes getting the same label iff they are in the same connected component.
-% This naturally fits the bulk-parallel model, where communication is batched into rounds (of label propagation).
-% GBBS~\cite{dhulipala2021theoretically} is a shared-memory library for graph algorithms.
-% In contrast to Galois, it implements a more complex algorithm making use of a sampling approach and then a lock-free union-find implementation.
-% Because GBBS is designed for shared memory, it is able to utilize more efficient procedures that do not need to worry about communication costs.
-
-% We evaluate the differences between Galois and GBBS on the Friendster social network, with 65 millions nodes and 1.8 billion edges, obtained from the SNAP repository~\cite{leskovec2014snap}.
-% We run Galois with both $n=1$ or $n=4$ partitions of the graph, where $n=1$ is essentially the same configuration as GBBS, reporting the minimum time out of three repetitions, with an additional warm-up round, in Table \ref{tab:cc-friendster}.
-% Though GBBS and Galois both run on the un-partitioned graph, GBBS is much faster.
-% Adding $4$ partitions and using MPI to communicate, even on a shared-memory machine, introduces additional overhead.
-% As on a single-machine there is no network latency, we expect these differences to be exacerbated on a distributed environment.
-
-% \begin{table}[t]
-%     \centering
-%     \begin{tabular}{lrrr}
-%         \toprule
-%                                & GBBS & Galois ($n=1$) & Galois ($n=4$) \\
-%         \midrule
-%         Min.\ compute time (s) & 0.94 & 7.04           & 11.81          \\
-%         \bottomrule
-%     \end{tabular}
-%     \caption{
-%         \textbf{Comparing single-node connected components time on Friendster network}.
-%         We compare the GBBS (shared-memory) with Galois (run over MPI) to compute connected components.
-%         For Galois, we evaluate both $n=1$ and $n=4$ MPI ranks.
-%         All methods use the same number of threads (64).
-%     }
-%     \label{tab:cc-friendster}
-% \end{table}
-
-% At this point, I have not started implementation and so the details are not fully fleshed out.
-% However, the main challenge will be in ensuring there is enough concurrency to overlap communication and computation.
-% This involves two parts: minimizing the latency due to RDMA reads, and minimizing any scheduler overhead when switching tasks.
-% One necessary optimization described in the HPX paper~\cite{mohammadiporshokooh2026overcoming} is to have the runtime batch messages transparently, but adaptively so that it does not come at a cost of latency.
-
-% For evaluation, I will compare my library to these existing systems for shared/distributed memory.
-% Also, I plan to compare to the HPX work, which takes a similar approach for minimizing latency, but a different concurrency/communication model (with remote function invocations).
-% I plan to conduct ablation tests such as comparing different communication protocols (e.g. TCP).
-% Varying the number of nodes and threads per node, as well as different algorithmic workflows, are also relevant factors.
-
-% Tentative timeline for remaining work.
-
-% This progress report was primarily on understanding how to set-up and run experiments in Cloudlab, and understanding the related work in distributed graph libraries.
-% From now on, I will focus on building the core of the library.
-
-% First is to define the precise graph API that I will support; this will likely be very similar to Ligra for shared-memory processing.
-% Then, with this, write a small collection of simple algorithms that I will use throughout the future implementation, e.g. connected components, $k$-core, PageRank.
-% I expect this to take a week.
-
-% Afterward, I will write the runtime for the library.
-% This involves figuring out how to use and set-up the communication, and how to use thread parallelism to hide their latency.
-% I plan to get an initial implementation for the second progress report (Nov. 6th).
-
-% Finally, the remainder of the work will be running experiments (as described above) and performance tuning.
-% This should be plenty to do before the final report on Dec. 4th.

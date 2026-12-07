@@ -4,9 +4,6 @@
 [submodule "external/Galois"]
 	path = external/Galois
 	url = https://github.com/IntelligentSoftwareSystems/Galois
-[submodule "manuscript/sty"]
-	path = manuscript/sty
-	url = https://github.com/IanChenUIUC/latex-styles.git
 [submodule "external/libgrape-lite"]
 	path = external/libgrape-lite
 	url = https://github.com/alibaba/libgrape-lite
