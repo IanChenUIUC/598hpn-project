@@ -1,0 +1,24 @@
+Bootstrap: docker
+From: ubuntu:24.04
+
+%post
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y \
+        build-essential cmake git curl ca-certificates pkg-config \
+        libhwloc-dev hwloc numactl libnuma-dev libboost-all-dev libtbb-dev libcereal-dev \
+        libspdlog-dev
+    apt-get clean
+
+    curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh
+
+    git clone --depth 1 --branch 1.23 https://github.com/sandialabs/qthreads.git /opt/qthreads-src
+    cmake -S /opt/qthreads-src -B /opt/qthreads-build -DCMAKE_BUILD_TYPE=Release \
+        -DQTHREADS_SCHEDULER=sherwood -DQTHREADS_TOPOLOGY=binders \
+        -DCMAKE_INSTALL_PREFIX=/usr/local
+    cmake --build /opt/qthreads-build -j4
+    cmake --install /opt/qthreads-build
+    ldconfig
+    rm -rf /opt/qthreads-src /opt/qthreads-build
+
+    git clone --depth 1 --branch v0.9 https://github.com/LLNL/ygm.git /opt/ygm
