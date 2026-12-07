@@ -51,11 +51,12 @@
 }
 
 
-@inproceedings{nelson2014grappa,
-	title = {Grappa: A latency-tolerant runtime for large-scale irregular applications},
+@inproceedings{nelson2015latency,
+	title = {{Latency-Tolerant} software distributed shared memory},
 	author = {Nelson, Jacob and Holt, Brandon and Myers, Brandon and Briggs, Preston and Ceze, Luis and Kahan, Simon and Oskin, Mark},
-	booktitle = {International Workshop on Rack-Scale Computing (WRSC w/EuroSys)},
-	year = {2014},
+	booktitle = {2015 USENIX Annual Technical Conference (USENIX ATC 15)},
+	pages = {291--305},
+	year = {2015},
 }
 
 
@@ -172,4 +173,121 @@
 	collection = {SOSP '13},
 	abstract = {Several domain-specific languages (DSLs) for parallel graph analytics have been proposed recently. In this paper, we argue that existing DSLs can be implemented on top of a general-purpose infrastructure that (i) supports very fine-grain tasks, (ii) implements autonomous, speculative execution of these tasks, and (iii) allows application-specific control of task scheduling policies. To support this claim, we describe such an implementation called the Galois system. We demonstrate the capabilities of this infrastructure in three ways. First, we implement more sophisticated algorithms for some of the graph analytics problems tackled by previous DSLs and show that end-to-end performance can be improved by orders of magnitude even on power-law graphs, thanks to the better algorithms facilitated by a more general programming model. Second, we show that, even when an algorithm can be expressed in existing DSLs, the implementation of that algorithm in the more general system can be orders of magnitude faster when the input graphs are road networks and similar graphs with high diameter, thanks to more sophisticated scheduling. Third, we implement the APIs of three existing graph DSLs on top of the common infrastructure in a few hundred lines of code and show that even for power-law graphs, the performance of the resulting implementations often exceeds that of the original DSL systems, thanks to the lightweight infrastructure.},
 	tldr = {This paper argues that existing DSLs can be implemented on top of a general-purpose infrastructure that supports very fine-grain tasks, implements autonomous, speculative execution of these tasks, and allows application-specific control of task scheduling policies.},
+}
+
+
+@inproceedings{zahka2022famgraph,
+	title = {FAM-Graph: Graph Analytics on Disaggregated Memory},
+	url = {http://dx.doi.org/10.1109/IPDPS53621.2022.00017},
+	DOI = {10.1109/ipdps53621.2022.00017},
+	booktitle = {2022 IEEE International Parallel and Distributed Processing Symposium (IPDPS)},
+	publisher = {IEEE},
+	author = {Zahka, Daniel and Gavrilovska, Ada},
+	year = {2022},
+	month = 5,
+	pages = {81-92},
+	abstract = {Disaggregated memory is being proposed as a way to provide efficient memory scaling for data intensive applications. High performance interconnect technologies, such as CXL, make disaggregated, fabric-attached-memory (FAM) a viable secondary tier of memory. Previous work on remote memory relies on extending kernel level paging to utilize FAM as an additional storage tier after local memory. These approaches have the advantage of exposing remote memory in application transparent ways that do not require code changes, but they incur large overheads due to the mismatch between the abstraction of a flat virtual address space and the reality of the tiered nature of FAM. In this paper, we present an alternative approach to remote memory based on application-specific objects. We design FAM-Graph - a semi-external graph processing system that leverages application-level properties, such as read only edge data, to efficiently tier data between local and remote memory, and prefetch remote data for local computation. Using several graph algorithms and datasets, we demonstrate that FAM-Graph achieves end-to-end performance within factors of 1-6x of Galois, the state of the art shared memory graph processing system, while using up to 20x less local memory. When Galois is used in conjunction with an OS-level FAM solution, we show that FAM-Graph achieves better end-to-end performance by up to 9x when both systems are configured with the same amount of local memory.},
+}
+
+
+@misc{chen2026dmg,
+	doi = {10.48550/ARXIV.2607.20881},
+	url = {https://arxiv.org/abs/2607.20881},
+	author = {Chen, Yizou and Yang, Tsun-Yu and Hu, Zhisheng and Lu, Baotong and Yang, Ming-Chang},
+	keywords = {Databases (cs.DB), Distributed, Parallel, and Cluster Computing (cs.DC), FOS: Computer and information sciences},
+	title = {DMG: A Scalable and Efficient Memory-Disaggregated Graph Processing System},
+	publisher = {arXiv},
+	year = {2026},
+	copyright = {arXiv.org perpetual, non-exclusive license},
+	abstract = {Traditional graph processing systems are built on monolithic servers, which couple a fixed ratio of compute and memory resources but often result in resource under-utilization in data centers. Although the disaggregated memory (DM) architecture has emerged to address this inefficiency, we identify that existing graph processing systems on DM remain highly impractical. They rely on unscalable architectures that fail to scale beyond a single memory node and a single compute node, and they require compute-side caches that are orders of magnitude larger than conventional practice in DM. To this end, this paper presents DMG, the first practical graph processing system on DM, which demonstrates superior system scalability and cache efficiency while delivering high performance. To improve efficiency of graph retrieval on DM, DMG proposes a DM-friendly graph store with retrieval optimizations. To mitigate costly update propagation, DMG presents an adaptive update coordinator that coordinates compute and memory nodes to perform update propagation with low overhead. To enable fast and effective load balancing, DMG employs a two-stage workload manager that includes a coarse-grained initial partitioning and a fine-grained runtime re-scheduling. Experimental results substantiate that compared with the state-of-the-art DM-based graph processing system, DMG can elastically scale up both compute and memory resources, delivering up to 4.9X better performance and accommodating graphs with ever-increasing sizes; meanwhile, it effectively tames the compute-side cache demands by up to 18.9X, positioning itself as a DM-ready solution in practice.},
+	tldr = {DMG is presented, the first practical graph processing system on DM, which demonstrates superior system scalability and cache efficiency while delivering high performance and can elastically scale up both compute and memory resources.},
+}
+
+
+@inproceedings{wang2025cmpi,
+	series = {SC '25},
+	title = {cMPI: Using CXL Memory Sharing for MPI One-Sided and Two-Sided Inter-Node Communications},
+	url = {http://dx.doi.org/10.1145/3712285.3759816},
+	DOI = {10.1145/3712285.3759816},
+	booktitle = {Proceedings of the International Conference for High Performance Computing, Networking, Storage and Analysis},
+	publisher = {ACM},
+	author = {Wang, Xi and Ma, Bin and Kim, Jongryool and Koh, Byungil and Kim, Hoshik and Li, Dong},
+	year = {2025},
+	month = 11,
+	pages = {2216-2232},
+	collection = {SC '25},
+	abstract = {Message Passing Interface (MPI) is a foundational programming model for high-performance computing. MPI libraries traditionally employ network interconnects (e.g., Ethernet and InfiniBand) and network protocols (e.g., TCP and RoCE) with complex software stacks for cross-node communication.This paper presents cMPI, the first work to optimize MPI point-to-point communication (both one-sided and two-sided) using CXL memory sharing on a real CXL platform, transforming cross-node communication into memory transactions and data copies within CXL memory, bypassing traditional network protocols. We analyze performance across various interconnects and find that CXL memory sharing achieves 7.2 x -8.1 x lower latency than TCP-based interconnects deployed in small- and medium-scale clusters. We address challenges of CXL memory sharing for MPI communication, including data object management over the dax representation [50], cache coherence, and atomic operations. Overall, cMPI outperforms TCP over standard Ethernet NIC and high-end SmartNIC by up to 49 x and 72 x in latency and bandwidth, respectively, for small messages.},
+}
+
+
+@inproceedings{shun2013ligra,
+	series = {PPoPP '13},
+	title = {Ligra: a lightweight graph processing framework for shared memory},
+	url = {http://dx.doi.org/10.1145/2442516.2442530},
+	DOI = {10.1145/2442516.2442530},
+	booktitle = {Proceedings of the 18th ACM SIGPLAN symposium on Principles and practice of parallel programming},
+	publisher = {ACM},
+	author = {Shun, Julian and Blelloch, Guy E.},
+	year = {2013},
+	month = 2,
+	pages = {135-146},
+	collection = {PPoPP '13},
+	tldr = {This paper presents a lightweight graph processing framework that is specific for shared-memory parallel/multicore machines, which makes graph traversal algorithms easy to write and significantly more efficient than previously reported results using graph frameworks on machines with many more cores.},
+}
+
+
+@inproceedings{wheeler2008qthreads,
+	title = {Qthreads: An API for programming with millions of lightweight threads},
+	ISSN = {1530-2075},
+	url = {http://dx.doi.org/10.1109/IPDPS.2008.4536359},
+	DOI = {10.1109/ipdps.2008.4536359},
+	booktitle = {2008 IEEE International Symposium on Parallel and Distributed Processing},
+	publisher = {IEEE},
+	author = {Wheeler, Kyle B. and Murphy, Richard C. and Thain, Douglas},
+	year = {2008},
+	month = 4,
+	pages = {1-8},
+}
+
+
+@inproceedings{shamis2015ucx,
+	title = {UCX: An Open Source Framework for HPC Network APIs and Beyond},
+	url = {http://dx.doi.org/10.1109/HOTI.2015.13},
+	DOI = {10.1109/hoti.2015.13},
+	booktitle = {2015 IEEE 23rd Annual Symposium on High-Performance Interconnects},
+	publisher = {IEEE},
+	author = {Shamis, Pavel and Venkata, Manjunath Gorentla and Lopez, M. Graham and Baker, Matthew B. and Hernandez, Oscar and Itigin, Yossi and Dubman, Mike and Shainer, Gilad and Graham, Richard L. and Liss, Liran and Shahar, Yiftah and Potluri, Sreeram and Rossetti, Davide and Becker, Donald and Poole, Duncan and Lamb, Christopher and Kumar, Sameer and Stunkel, Craig and Bosilca, George and Bouteiller, Aurelien},
+	year = {2015},
+	month = 8,
+	pages = {40-43},
+}
+
+
+@article{fan2018parallelizing,
+	title = {Parallelizing Sequential Graph Computations},
+	volume = {43},
+	ISSN = {1557-4644},
+	url = {http://dx.doi.org/10.1145/3282488},
+	DOI = {10.1145/3282488},
+	number = {4},
+	journal = {ACM Transactions on Database Systems},
+	publisher = {Association for Computing Machinery (ACM)},
+	author = {Fan, Wenfei and Yu, Wenyuan and Xu, Jingbo and Zhou, Jingren and Luo, Xiaojian and Yin, Qiang and Lu, Ping and Cao, Yang and Xu, Ruiqi},
+	year = {2018},
+	month = 12,
+	pages = {1-39},
+	abstract = {This article presents GRAPE, a parallel GRAPh Engine for graph computations. GRAPE differs from prior systems in its ability to parallelize existing sequential graph algorithms as a whole, without the need for recasting the entire algorithm into a new model. Underlying GRAPE are a simple programming model and a principled approach based on fixpoint computation that starts with partial evaluation and uses an incremental function as the intermediate consequence operator. We show that users can devise existing sequential graph algorithms with minor additions, and GRAPE parallelizes the computation. Under a monotonic condition, the GRAPE parallelization guarantees to converge at correct answers as long as the sequential algorithms are correct. Moreover, we show that algorithms in MapReduce, BSP, and PRAM can be optimally simulated on GRAPE. In addition to the ease of programming, we experimentally verify that GRAPE achieves comparable performance to the state-of-the-art graph systems using real-life and synthetic graphs.},
+}
+
+
+@inproceedings{sutton2018optimizing,
+	title = {Optimizing Parallel Graph Connectivity Computation via Subgraph Sampling},
+	url = {http://dx.doi.org/10.1109/IPDPS.2018.00012},
+	DOI = {10.1109/ipdps.2018.00012},
+	booktitle = {2018 IEEE International Parallel and Distributed Processing Symposium (IPDPS)},
+	publisher = {IEEE},
+	author = {Sutton, Michael and Ben-Nun, Tal and Barak, Amnon},
+	year = {2018},
+	month = 5,
+	pages = {12-21},
 }
