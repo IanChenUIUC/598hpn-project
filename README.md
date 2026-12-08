@@ -20,22 +20,22 @@ We deliberately do not explore other optimizations, as we are conducting a limit
 
 ```
 .
-|-- experiments
-|   |-- drivers
-|   `-- microbench
-|-- external
-|   |-- format-conversion
-|   |-- Galois
-|   |-- gbbs
-|   |-- libgrape-lite
-|   |-- ligra
-|   |-- parlaylib
-|   |-- qthreads
-|   `-- ygm
-|-- image
-|-- manuscript
-|-- notes
-|-- scripts
-`-- src
-    `-- apps
+├── experiments
+│   ├── drivers
+│   └── microbench
+├── external
+│   ├── format-conversion
+│   ├── Galois
+│   ├── gbbs
+│   ├── libgrape-lite
+│   ├── ligra
+│   ├── parlaylib
+│   ├── qthreads
+│   └── ygm
+├── image
+├── manuscript
+├── notes
+├── scripts
+└── src
+    └── apps
 ```
