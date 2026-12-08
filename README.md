@@ -1,6 +1,6 @@
 # Fine-grained remote memory access for distributed graph processing
 
-Code for our CS 598 HPN (Fall 2026) project. The report is [`manuscript/main.pdf`](manuscript/main.pdf).
+Code for our CS 598 HPN (Fall 2026) project. The report is [`manuscript/ianchen3_FINAL_REPORT.pdf`](manuscript/ianchen3_FINAL_REPORT.pdf).
 
 Here, we investigate distributed shared memory (DSM), an abstraction that presents the memory of several machines as a single shared memory.
 Such a DSM can allow shared-memory graph algorithms run in a distributed system, but at the cost of performance (due to latency in remote data accesses).
