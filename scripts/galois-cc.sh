@@ -8,7 +8,7 @@ threads=$(nproc)
 ranks=2
 
 export OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1
-cd /local/repository/experiments/baseline
+cd /local/repository/experiments/drivers
 export LD_LIBRARY_PATH=$(uv run python -c "import pyarrow; print(pyarrow.get_library_dirs()[0])")
 
 {

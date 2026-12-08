@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds local_poll and runs it for each compute time.
-# Run from experiments/runtime inside the sandbox.
+# Run from experiments/microbench inside the sandbox.
 set -euo pipefail
 
 REPS=${REPS:-5}

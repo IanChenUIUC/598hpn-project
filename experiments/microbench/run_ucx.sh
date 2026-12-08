@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds ucx_check and runs it on three MPI ranks.
 # Usage: run_ucx.sh <pml default|ucx> <width 32|64> <mode atomic|racy> <increments_per_rank>
-# Run from experiments/runtime inside the sandbox.
+# Run from experiments/microbench inside the sandbox.
 set -euo pipefail
 
 if [[ ! build/ucx_check -nt ucx_check.cc ]]; then

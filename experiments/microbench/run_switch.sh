@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds switch_cost and runs both modes, interleaved.
-# Run from experiments/runtime inside the sandbox.
+# Run from experiments/microbench inside the sandbox.
 set -euo pipefail
 
 REPS=${REPS:-5}

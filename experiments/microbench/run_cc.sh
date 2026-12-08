@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs GBBS connected components under parlay's default scheduler and under
-# Qthreads, interleaved. Run from experiments/runtime inside the sandbox.
+# Qthreads, interleaved. Run from experiments/microbench inside the sandbox.
 set -euo pipefail
 
 REPS=${REPS:-5}

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the bench binaries and runs test 1 for each backend, interleaved.
-# Run from experiments/runtime inside the sandbox.
+# Run from experiments/microbench inside the sandbox.
 set -euo pipefail
 
 REPS=${REPS:-5}

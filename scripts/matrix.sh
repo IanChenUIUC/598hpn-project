@@ -34,7 +34,7 @@ counts=("${@:4}")
 input=$DATA/inputs/$graph
 mkdir -p "$run"
 run=$(cd "$run" && pwd)
-cd "$REPO/experiments/baseline"
+cd "$REPO/experiments/drivers"
 
 # one SYSTEM COUNT CMD...: CMD into its log, then its summary line
 one() {

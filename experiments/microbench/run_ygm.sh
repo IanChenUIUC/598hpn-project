@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds ygm_per_worker and runs it on two MPI ranks with two workers each.
 # Usage: run_ygm.sh <tasks_per_worker> <requests_per_task> <poll 1|0> <skew 1|0>
-# Run from experiments/runtime inside the sandbox.
+# Run from experiments/microbench inside the sandbox.
 set -euo pipefail
 
 if [[ ! build/ygm_per_worker -nt ygm_per_worker.cc ]]; then

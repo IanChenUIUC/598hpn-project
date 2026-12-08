@@ -22,7 +22,7 @@ DATA=${DATA:-/mydata}
 GRAPHS=${GRAPHS:-"orkut=https://networks.skewed.de/net/soc_net_comms/files/orkut.gt.zst
 friendster=https://networks.skewed.de/net/soc_net_comms/files/friendster.gt.zst
 twitter=https://networks.skewed.de/net/twitter_2009/files/twitter_2009.gt.zst"}
-BASELINE=$REPO/experiments/baseline
+BASELINE=$REPO/experiments/drivers
 SSH=(-o StrictHostKeyChecking=accept-new)
 
 # per-node work, run through `setup.sh --here FUNCTION [ARG...]`

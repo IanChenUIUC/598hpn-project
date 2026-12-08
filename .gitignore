@@ -22,6 +22,7 @@ image/ubuntu24
 *.log
 *.out
 *.pdf
+!manuscript/main.pdf
 *.run.xml
 *.synctex.gz
 

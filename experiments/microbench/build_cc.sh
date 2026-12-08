@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds GBBS connected components against a parlay scheduler.
 # Usage: build_cc.sh default|qthreads
-# Run from experiments/runtime inside the sandbox.
+# Run from experiments/microbench inside the sandbox.
 set -euo pipefail
 
 ROOT=../..
@@ -43,5 +43,5 @@ paths=()
 for s in "${SOURCES[@]}"; do paths+=("$GBBS/$s"); done
 
 g++ "${FLAGS[@]}" "${EXTRA[@]}" -I "$GBBS" -I "$INCLUDE" \
-  "$ROOT/experiments/baseline/apps/gbbs/cc.cc" "${paths[@]}" \
+  "$ROOT/experiments/drivers/apps/gbbs/cc.cc" "${paths[@]}" \
   -o "build/cc_$1" "${LIBS[@]}"
