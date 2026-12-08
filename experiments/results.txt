@@ -1,0 +1,45 @@
+Initial results: PageRank, direct access vs delegation (2026-12-07)
+
+Setup
+- 8 CloudLab c6220 nodes at Apt (2 x 8-core Xeon E5-2650 v2, 64 GB), ConnectX-3
+  InfiniBand at 56 Gb/s (FDR). Direct uses UCX rc_verbs; delegation uses YGM over
+  Open MPI over UCX on the same card (Ubuntu's Open MPI default is TCP; see
+  scripts/matrix.sh). D-Galois also runs over UCX.
+- PageRank (src/apps/pagerank.cc), dense edge_map with every vertex active, so
+  every remote access is a read; no CAS is executed. One remote read per remote
+  edge: owners compute p_curr/degree each iteration, and the frontier read is
+  skipped when every vertex is active.
+- 16 ranks per machine unless stated; one Qthreads worker per rank; -k runners
+  per rank (delegation 256, direct 64 unless stated); dense chunks of 16 (orkut)
+  or 4 (web-google) vertices. 5 iterations per run; times are the minimum
+  iteration. All runs of a graph give the same top-10 ranks, and both strategies
+  report the same number of remote reads.
+- Graphs (symmetric, simple): orkut 3.07M vertices / 234M directed entries;
+  web-google 0.88M / 10.2M.
+
+1. Seconds per iteration, orkut
+   machines   delegation   direct   D-Galois   Ligra
+   1          0.23         0.23     0.21       0.47
+   2          9.94         16.3     0.095
+   4          11.4         30.1     0.042
+   8          6.94         21.3     0.026
+   (All columns: minimum of the 5 iteration lines, each timed on rank 0 from
+   the start of one iteration to the start of the next, sync included.)
+
+2. web-google, by machine count (delegation -k 256, direct -k 64)
+   machines   s/iter deleg   s/iter direct   Mreads/s/node deleg   direct   msgs/send deleg
+   2          0.376          1.31            6.58                  1.93     13.9
+   4          0.686          1.97            2.59                  0.92      6.4
+   8          0.295          1.35            2.79                  0.81      3.4
+
+3. web-google, 8 machines, by runners per rank (-k)
+   -k                          16     64     256    1024
+   delegation Mreads/s/node    1.58   1.94   2.82   2.93
+   delegation msgs/send        1.1    1.6    3.4    5.5
+   direct Mreads/s/node        0.81   0.82   0.54   0.47
+
+4. web-google, 8 machines, direct, by ranks per machine (-k 64)
+   ranks/machine   connections/card   s/iter   Mreads/s/node   Mreads/s/core
+   16              ~2032              1.35     0.81            0.051
+   8               ~504               0.82     1.35            0.169
+   4               ~124               0.25     4.43            1.108

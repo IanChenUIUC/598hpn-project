@@ -42,17 +42,17 @@ This motivates investigating whether optimized shared-memory algorithms can be e
 
 \begin{table}[t]
     \caption{Connected components on Friendster on one machine, in seconds (minimum of 3 runs after 1 warm-up).
-    Afforest runs only in Galois's shared-memory runtime.}
+        Afforest runs only in Galois's shared-memory runtime.}
     \label{tab:cc-friendster}
     \small
     \begin{tabular}{lrrr}
         \toprule
-                         & Shared memory & \multicolumn{2}{c}{D-Galois (MPI)} \\
+                          & Shared memory & \multicolumn{2}{c}{D-Galois (MPI)}               \\
         \cmidrule(lr){3-4}
-                         &               & 1 process                          & 2 processes \\
+                          &               & 1 process                          & 2 processes \\
         \midrule
-        Afforest         & 1.20          &                                    &             \\
-        Label propagation & 9.37         & 9.81                               & 13.49       \\
+        Afforest          & 1.20          &                                    &             \\
+        Label propagation & 9.37          & 9.81                               & 13.49       \\
         \bottomrule
     \end{tabular}
 \end{table}
@@ -179,14 +179,14 @@ We examine two factors affecting the relative performance of our implementations
     \small
     \begin{tabular}{lrrrr}
         \toprule
-                   & \multicolumn{4}{c}{Number of machines} \\
+                   & \multicolumn{4}{c}{Number of machines}                         \\
         \cmidrule(lr){2-5}
-        Strategy   & 1    & 2     & 4     & 8     \\
+        Strategy   & 1                                      & 2     & 4     & 8     \\
         \midrule
-        Direct     & 0.23 & 16.3  & 30.1  & 21.3  \\
-        Delegation & 0.23 & 9.94  & 11.4  & 6.94  \\
+        Direct     & 0.23                                   & 16.3  & 30.1  & 21.3  \\
+        Delegation & 0.23                                   & 9.94  & 11.4  & 6.94  \\
         \midrule
-        D-Galois   & 0.21 & 0.095 & 0.042 & 0.026 \\
+        D-Galois   & 0.21                                   & 0.095 & 0.042 & 0.026 \\
         \bottomrule
     \end{tabular}
 \end{table}
@@ -199,7 +199,7 @@ In contrast, the throughput of direct access peaks at 64 tasks per core and decr
 
 \begin{figure}[t]
     \centering
-    \includegraphics[width=0.95\columnwidth]{concurrency_plot.pdf}
+    \includegraphics[width=0.95\columnwidth]{../figs/concurrency_plot.pdf}
     \caption{Remote-read throughput on Web-Google across eight machines as the number of tasks per core increases. Throughput is reported in millions of reads per second per machine.}
     \label{fig:pagerank-concurrency}
 \end{figure}

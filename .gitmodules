@@ -22,3 +22,6 @@
 [submodule "external/qthreads"]
 	path = external/qthreads
 	url = https://github.com/sandialabs/qthreads
+[submodule "manuscript/presentation/sty"]
+	path = manuscript/presentation/sty
+	url = github-illinois:IanChenUIUC/latex-styles.git
